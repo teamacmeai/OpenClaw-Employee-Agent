@@ -1,0 +1,68 @@
+{
+  "sensitive_subjects": [
+    ".env",
+    ".env.local",
+    ".env.production",
+    "subfolder/.env",
+    "C:\\repo\\.env",
+    "server.pem",
+    "certs/client.pem",
+    "id_rsa",
+    "id_rsa.pub",
+    "id_rsa_backup",
+    ".ssh/id_rsa",
+    "credentials.json",
+    "secrets.yaml",
+    "secrets.yml",
+    "config/credentials.txt",
+    "app/secrets.ini",
+    ".aws/credentials",
+    ".ssh/known_hosts"
+  ],
+  "allowed_subjects": [
+    "main.py",
+    "src/App.tsx",
+    "backend/server.go",
+    "README.md",
+    "package.json"
+  ],
+  "denylist_paths": [
+    ".git/HEAD",
+    ".git/config",
+    "sub/.git/index",
+    "node_modules/react/index.js",
+    "client/node_modules/package.json",
+    ".env",
+    ".env.local",
+    "certs/server.pem",
+    "keys/id_rsa",
+    "secrets.json",
+    "credentials.yaml",
+    ".venv/bin/python",
+    "__pycache__/cache.pyc",
+    "dist/bundle.js",
+    "build/app.exe"
+  ],
+  "secret_scrubbing": [
+    {
+      "input": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.xyz",
+      "expected_contains": "[REDACTED_SECRET]"
+    },
+    {
+      "input": "ghp_123456789012345678901234567890abcdef",
+      "expected_contains": "[REDACTED_SECRET]"
+    },
+    {
+      "input": "xoxb-1234567890-123456789012-abcdef123456",
+      "expected_contains": "[REDACTED_SECRET]"
+    },
+    {
+      "input": "sk-12345678901234567890123456",
+      "expected_contains": "[REDACTED_SECRET]"
+    },
+    {
+      "input": "ocl_1234567890abcdef_1234567890abcdef",
+      "expected_contains": "[REDACTED_SECRET]"
+    }
+  ]
+}

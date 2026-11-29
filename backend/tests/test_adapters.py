@@ -49,6 +49,15 @@ def test_models_validation() -> None:
 
 
 def test_redaction_sensitive_subjects() -> None:
+    fixture_path = Path(__file__).resolve().parents[2] / "fixtures" / "redaction_cases.json"
+    if fixture_path.is_file():
+        with open(fixture_path, "r", encoding="utf-8") as f:
+            cases = json.load(f)
+        for sub in cases.get("sensitive_subjects", []):
+            assert is_sensitive_subject(sub), f"Expected {sub} to be sensitive"
+        for sub in cases.get("allowed_subjects", []):
+            assert not is_sensitive_subject(sub), f"Expected {sub} to be allowed"
+
     assert is_sensitive_subject(".env")
     assert is_sensitive_subject("/path/to/.env")
     assert is_sensitive_subject("C:\\repo\\.env.local")
@@ -63,6 +72,13 @@ def test_redaction_sensitive_subjects() -> None:
 
 
 def test_redaction_secrets_in_attributes() -> None:
+    fixture_path = Path(__file__).resolve().parents[2] / "fixtures" / "redaction_cases.json"
+    if fixture_path.is_file():
+        with open(fixture_path, "r", encoding="utf-8") as f:
+            cases = json.load(f)
+        for case in cases.get("secret_scrubbing", []):
+            assert case["expected_contains"] in scrub_string(case["input"])
+
     token_str = "bearer sk-12345678901234567890123456"
     assert "[REDACTED_SECRET]" in scrub_string(token_str)
 

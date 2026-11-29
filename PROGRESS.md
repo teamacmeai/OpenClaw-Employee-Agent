@@ -4,46 +4,39 @@ Alembic Head: 0003_windows
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-07: Collector core, delivery and replay (Completed, pending user verification)
+PH-08: Collector sources: files and git (Completed, pending user verification)
+
+## PH-08 Summary
+- **Status:** Completed
+- **What was built:** File-watcher source (`FileWatcherSource`) using watchdog observer with 2s debounce and coalescing into `file_change` events; in-memory LRU cache (capped at 200 files, text files <= 1 MB) computing local line deltas (contents never stored or transmitted); denylist and secret scrubbing rules shared with backend (`fixtures/redaction_cases.json`); container resolution hierarchy (config rules -> git repo name -> first folder under root -> parent name) emitting initial `project_open` event; git commit source (`GitCommitSource`) polling every 30s via `subprocess` for new commits since last hash, truncating messages to 100 chars, scrubbing secrets, and persisting repository state in SQLite spool table `repo_state`.
+- **Key files:**
+  - `collector/requirements.txt`: Added approved dependency `watchdog==6.0.0`
+  - `fixtures/redaction_cases.json`: Shared test cases for sensitive subjects, allowed subjects, denylists, and secret patterns
+  - `backend/tests/test_adapters.py`: Updated to assert against shared `fixtures/redaction_cases.json`
+  - `collector/oc_collector/redaction.py`: Collector denylist checking, sensitive subject detection, and secret scrubbing
+  - `collector/oc_collector/containers.py`: Collector container resolution, relative path calculation, and active container tracking
+  - `collector/oc_collector/spool.py`: Added `repo_state` table and `get_repo_last_hash` / `set_repo_last_hash`
+  - `collector/oc_collector/sources/files.py`: File watcher source with in-memory LRU and line deltas
+  - `collector/oc_collector/sources/git.py`: Git commit poller source with secret scrubbing and spool hash persistence
+  - `collector/oc_collector/sources/__init__.py`: Exported `FileWatcherSource` and `GitCommitSource`
+  - `collector/oc_collector/cli.py`: Wired `--source files|git|all` into CLI runner
+  - `collector/tests/test_sources_redaction.py`, `test_sources_files.py`, `test_sources_git.py`: Unit tests
+- **Interfaces / Routes / Tables:** SQLite table `repo_state`; CLI `python -m oc_collector run --source files|git|all`
+- **New environment variables:** None
+- **Verification commands:**
+  - `pip install -r collector/requirements.txt`
+  - `pytest backend/tests/test_adapters.py`
+  - `pytest collector/tests`
+- **Assumptions and open questions:** Default LRU cap is 200 files; diffs computed only for files <= 1 MB; git poller seeds the current HEAD upon encountering an unmonitored repo to avoid flooding historical commits.
+- **Notes for next phase:** Ready for PH-09 (Collector sources: session, idle, apps, terminal).
 
 ## PH-07 Summary
 - **Status:** Completed
 - **What was built:** The workstation collector client (`collector/` package) with TOML/env config, thread-based `Source` protocol, SQLite atomic spool storage with size-cap oldest-first eviction, batcher & uploader delivering to `POST /v1/ingest` with retries/exponential backoff/jitter, employee consent gate (`accept`, `pause`, `resume`), CLI commands (`consent`, `pause`, `resume`, `status`, `preview`, `flush`, `doctor`, `run`), `ReplaySource` mapping eval log files to `RawEvent` streams, and a test suite covering spool eviction, retry idempotency, backoff maths, consent gate, and replay fidelity.
-- **Key files:**
-  - `collector/pyproject.toml`, `collector/requirements.txt`: Packaging & approved dependencies
-  - `collector/oc_collector/config.py`: Collector settings loaded from `collector.toml` / env
-  - `collector/oc_collector/models.py`: `RawEvent`, `IngestBatch`, and `build_raw_event` helper
-  - `collector/oc_collector/sources/base.py`: `Source` protocol and `EmitFn` callback
-  - `collector/oc_collector/sources/replay.py`: `ReplaySource` replaying eval text logs
-  - `collector/oc_collector/spool.py`: SQLite event & batch spool with atomic ops and size cap
-  - `collector/oc_collector/uploader.py`: Batch builder and `POST /v1/ingest` client with backoff
-  - `collector/oc_collector/consent.py`: Notice version verification and pause/resume gate
-  - `collector/oc_collector/cli.py`, `__main__.py`: CLI tool for running, doctor, preview, flush
-  - `collector/tests/`: Tests for models, spool, consent, uploader, replay, and CLI
-- **Interfaces / Routes / Tables:** CLI `oc_collector` (or `python -m oc_collector`), SQLite tables `events` & `batches`
-- **New environment variables:** `COLLECTOR_BACKEND_URL`, `COLLECTOR_DEVICE_TOKEN`, `COLLECTOR_BATCH_INTERVAL_SECONDS`, `COLLECTOR_SPOOL_DB_PATH`, `COLLECTOR_SPOOL_SIZE_CAP`
-- **Verification commands:** `pip install -r requirements.txt` (from `collector/`), `pytest` (from `collector/`), `python -m oc_collector status`
-- **Assumptions and open questions:** Default spool cap set to 50,000 events; notice version defaults to 1.0; logging prints counts and identifiers only, never payloads or authorization headers.
-- **Notes for next phase:** Ready for PH-08 (Collector sources: files and git).
 
 ## PH-06 Summary
 - **Status:** Completed
-- **What was built:** Migration `0003_windows` (`activity_windows` table and `late` column on `activity_events`), `WindowRepository` with pg advisory locks and window upserts, `WindowBuilder` (15m alignment, dedup, capping at 200 items, commit/command preservation), `ProcessorWorker` with CLI runner (`--once` / `--loop`), `compute_day_facts` service computing ground-truth facts from all daily events, contract `contracts/day_facts.schema.json` v1.0, Pydantic model `DayFacts`, fixtures `fixtures/day_facts_samples.json`, `eval/log_to_events.py` converter, and comprehensive test suite including 100-seed generator truth test.
-- **Key files:**
-  - `backend/migrations/versions/0003_windows.py`: Alembic migration for `activity_windows` & `late` flag
-  - `backend/app/schemas/day_facts.py`: Pydantic models for DayFacts, ProjectFacts, and BrowserEntry
-  - `contracts/day_facts.schema.json`: JSON Schema v1.0 for DayFacts
-  - `backend/app/repositories/window_repo.py`: Window persistence and advisory locking repository
-  - `backend/app/services/window_builder.py`: Window boundary alignment and item aggregation
-  - `backend/app/services/day_facts.py`: In-memory & DB day facts calculation service
-  - `backend/app/workers/processor.py`: Finalization worker with advisory lock & CLI
-  - `eval/log_to_events.py`: Log-to-RawEvent converter for synthetic days
-  - `backend/tests/test_windows.py`, `test_day_facts_fixtures.py`, `test_processor_and_day_facts.py`: Test suite
-- **Interfaces / Routes / Tables:** Tables `activity_windows`, updated `activity_events`; CLI `python -m app.workers.processor --once|--loop`
-- **New environment variables:** None
-- **Verification commands:** `alembic upgrade head` (from `backend/`), `pytest tests/test_day_facts_fixtures.py tests/test_windows.py tests/test_processor_and_day_facts.py` (from `backend/`)
-- **Assumptions and open questions:** Processor worker defaults to 15m windows and 900s grace period; late events arriving after window finalisation are marked late and excluded from finalised windows.
-- **Notes for next phase:** Ready for PH-07 (Collector core, delivery and replay).
+- **What was built:** Migration `0003_windows`, `WindowRepository` with advisory locks, `WindowBuilder`, `ProcessorWorker`, `compute_day_facts` service, `contracts/day_facts.schema.json` v1.0, `DayFacts` model, and test suite with 100-seed truth tests.
 
 ## PH-05 Summary
 - **Status:** Completed
@@ -76,9 +69,11 @@ PH-07: Collector core, delivery and replay (Completed, pending user verification
 - PH-04: Canonical events, source adapter protocol and registry, generic & example adapters, redaction, container resolution, and 3-source fixture batches
 - PH-05: Ingest API, event storage, duplicate rejection, and simulator script
 - PH-06: Processing windows, day facts service, day_facts v1.0 contract, log_to_events converter, and truth tests
+- PH-07: Collector core, delivery and replay
+- PH-08: Collector sources: files and git
 
 ## Next
-- PH-07: Collector core, delivery and replay
+- PH-09: Collector sources: session, idle, apps, terminal (Windows first)
 
 ## Decisions
 - (record decisions D1-D6 here)

@@ -12,6 +12,8 @@ from oc_collector.config import CollectorConfig
 from oc_collector.consent import ConsentGate
 from oc_collector.models import RawEvent
 from oc_collector.sources.base import Source
+from oc_collector.sources.files import FileWatcherSource
+from oc_collector.sources.git import GitCommitSource
 from oc_collector.sources.replay import ReplaySource
 from oc_collector.spool import SpoolStorage
 from oc_collector.uploader import BatchUploader
@@ -146,9 +148,13 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
             return 1
         replay_source = ReplaySource(args.log, speed=args.speed)
         sources.append(replay_source)
-    else:
-        # Placeholder for real sensors in PH-08 & PH-09
-        print(f"Source '{args.source}' selected. (No real sensors registered in PH-07)")
+    elif args.source == "files":
+        sources.append(FileWatcherSource(config))
+    elif args.source == "git":
+        sources.append(GitCommitSource(config, spool))
+    elif args.source == "all":
+        sources.append(FileWatcherSource(config))
+        sources.append(GitCommitSource(config, spool))
 
     threads: List[threading.Thread] = []
     for s in sources:
@@ -224,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # run
     p_run = subparsers.add_parser("run", help="Run the collector service")
-    p_run.add_argument("--source", default="replay", choices=["replay", "all"], help="Source to run")
+    p_run.add_argument("--source", default="all", choices=["replay", "files", "git", "all"], help="Source to run")
     p_run.add_argument("--log", help="Path to eval log file (for --source replay)")
     p_run.add_argument("--speed", type=float, default=0.0, help="Replay speed multiplier (0.0=instant)")
 

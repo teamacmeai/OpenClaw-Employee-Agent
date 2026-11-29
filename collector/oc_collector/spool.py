@@ -55,6 +55,40 @@ class SpoolStorage:
                 );
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS repo_state (
+                    repo_path TEXT PRIMARY KEY,
+                    last_commit_hash TEXT NOT NULL,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            conn.commit()
+
+    def get_repo_last_hash(self, repo_path: str) -> Optional[str]:
+        """Fetch the last seen commit hash for a repository."""
+        with self._lock, self._get_connection() as conn:
+            cursor = conn.execute(
+                "SELECT last_commit_hash FROM repo_state WHERE repo_path = ?;",
+                (str(repo_path),),
+            )
+            row = cursor.fetchone()
+            return row[0] if row else None
+
+    def set_repo_last_hash(self, repo_path: str, commit_hash: str) -> None:
+        """Record the last seen commit hash for a repository."""
+        with self._lock, self._get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO repo_state (repo_path, last_commit_hash, updated_at)
+                VALUES (?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(repo_path) DO UPDATE SET
+                    last_commit_hash = excluded.last_commit_hash,
+                    updated_at = CURRENT_TIMESTAMP;
+                """,
+                (str(repo_path), str(commit_hash)),
+            )
             conn.commit()
 
     def append_event(self, event: RawEvent) -> int:
