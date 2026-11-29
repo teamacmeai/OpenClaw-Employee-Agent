@@ -1,0 +1,258 @@
+import argparse
+import json
+import logging
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import List, Optional
+import httpx
+
+from oc_collector.config import CollectorConfig
+from oc_collector.consent import ConsentGate
+from oc_collector.models import RawEvent
+from oc_collector.sources.base import Source
+from oc_collector.sources.replay import ReplaySource
+from oc_collector.spool import SpoolStorage
+from oc_collector.uploader import BatchUploader
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("oc_collector")
+
+
+def cmd_consent(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    if args.accept:
+        gate.accept()
+        print(f"Consent accepted for notice version {gate.status()['notice_version']}.")
+        return 0
+    st = gate.status()
+    print("Consent Status:")
+    print(f"  Accepted:        {st['accepted']}")
+    print(f"  Notice Version:  {st['notice_version']}")
+    print(f"  Accepted At:     {st['accepted_at']}")
+    print(f"  Paused:          {st['paused']}")
+    print(f"  Capture Allowed: {st['capture_allowed']}")
+    return 0
+
+
+def cmd_pause(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    gate.pause()
+    print("Activity capture paused.")
+    return 0
+
+
+def cmd_resume(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    if not gate.is_consented():
+        print("Error: Cannot resume before consent is accepted. Run 'oc_collector consent --accept' first.", file=sys.stderr)
+        return 1
+    gate.resume()
+    print("Activity capture resumed.")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
+
+    st = gate.status()
+    print("=== OpenClaw Collector Status ===")
+    print(f"Consent Accepted:    {st['accepted']}")
+    print(f"Capture Allowed:     {st['capture_allowed']}")
+    print(f"Capture Paused:      {st['paused']}")
+    print(f"Backend URL:         {config.backend_url}")
+    print(f"Device Token Set:    {'Yes' if bool(config.device_token) else 'No'}")
+    print(f"Unbatched Events:    {spool.count_unbatched_events()}")
+    print(f"Pending Batches:     {spool.count_pending_batches()}")
+    print(f"Total Spooled Evts:  {spool.count_total_events()}")
+    return 0
+
+
+def cmd_preview(args: argparse.Namespace, config: CollectorConfig) -> int:
+    spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
+    events = spool.get_preview_events(limit=args.limit)
+    print(f"Previewing {len(events)} spooled events:")
+    for i, ev in enumerate(events, 1):
+        print(f"[{i}] source={ev.source_type}/{ev.source_name} kind={ev.payload.get('event_kind')} at={ev.payload.get('occurred_at')}")
+        print(f"    subject={ev.payload.get('subject')} container={ev.payload.get('container')}")
+        print(f"    metrics={json.dumps(ev.payload.get('metrics', {}))} attributes={json.dumps(ev.payload.get('attributes', {}))}")
+    return 0
+
+
+def cmd_flush(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    if not gate.is_consented():
+        print("Error: Consent has not been accepted.", file=sys.stderr)
+        return 1
+    spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
+    uploader = BatchUploader(config, spool)
+    print("Flushing spool to backend...")
+    uploaded = uploader.flush_all(max_batches=args.max_batches)
+    print(f"Successfully uploaded {uploaded} batches.")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace, config: CollectorConfig) -> int:
+    print(f"Checking connectivity to {config.backend_url}...")
+    if not config.device_token:
+        print("[FAIL] Device token is empty. Set COLLECTOR_DEVICE_TOKEN or configure in collector.toml.")
+        return 1
+
+    url = f"{config.backend_url.rstrip('/')}/v1/device/whoami"
+    headers = {"Authorization": f"Bearer {config.device_token}"}
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(url, headers=headers)
+            if resp.status_code == 200:
+                data = resp.json()
+                print("[OK] Device authenticated successfully:")
+                print(f"     Employee ID:    {data.get('employee_id')}")
+                print(f"     Workstation ID: {data.get('workstation_id')}")
+                return 0
+            elif resp.status_code == 401:
+                print(f"[FAIL] 401 Unauthorized: Invalid or revoked device token.")
+                return 1
+            else:
+                print(f"[FAIL] Unexpected response: {resp.status_code} {resp.text}")
+                return 1
+    except Exception as exc:
+        print(f"[FAIL] Connection error: {exc}")
+        return 1
+
+
+def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
+    gate = ConsentGate(config.consent_file_path)
+    if not gate.is_consented():
+        print("Error: Collector cannot run before consent is accepted.", file=sys.stderr)
+        print("Run: oc_collector consent --accept", file=sys.stderr)
+        return 1
+
+    spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
+    uploader = BatchUploader(config, spool)
+
+    def emitter(event: RawEvent) -> None:
+        if gate.is_capture_allowed():
+            spool.append_event(event)
+
+    sources: List[Source] = []
+    if args.source == "replay":
+        if not args.log:
+            print("Error: --log path required when --source replay", file=sys.stderr)
+            return 1
+        replay_source = ReplaySource(args.log, speed=args.speed)
+        sources.append(replay_source)
+    else:
+        # Placeholder for real sensors in PH-08 & PH-09
+        print(f"Source '{args.source}' selected. (No real sensors registered in PH-07)")
+
+    threads: List[threading.Thread] = []
+    for s in sources:
+        t = threading.Thread(target=s.start, args=(emitter,), daemon=True, name=f"Source-{s.name}")
+        threads.append(t)
+        t.start()
+
+    stop_event = threading.Event()
+    uploader_lock = threading.Lock()
+
+    def uploader_loop() -> None:
+        while not stop_event.is_set():
+            if stop_event.wait(timeout=config.batch_interval_seconds):
+                break
+            with uploader_lock:
+                uploader.flush_all(max_batches=10)
+
+    uploader_thread = threading.Thread(target=uploader_loop, daemon=True, name="Uploader")
+    uploader_thread.start()
+
+    logger.info("Collector started. Press Ctrl+C to terminate.")
+    try:
+        if args.source == "replay":
+            for t in threads:
+                t.join()
+            logger.info("Replay finished. Flushing spool...")
+            stop_event.set()
+            with uploader_lock:
+                uploader.flush_all(max_batches=50)
+        else:
+            while True:
+                time.sleep(1)
+    except KeyboardInterrupt:
+        logger.info("Shutting down collector...")
+    finally:
+        stop_event.set()
+        for s in sources:
+            s.stop()
+        with uploader_lock:
+            uploader.flush_all(max_batches=50)
+        logger.info("Collector stopped.")
+
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="oc_collector", description="OpenClaw Activity Collector")
+    parser.add_argument("--config", "-c", default="collector.toml", help="Path to collector.toml")
+
+    subparsers = parser.add_subparsers(dest="subcommand", required=True)
+
+    # consent
+    p_consent = subparsers.add_parser("consent", help="Inspect or accept employee consent")
+    p_consent.add_argument("--accept", action="store_true", help="Accept the data collection notice")
+
+    # pause & resume
+    subparsers.add_parser("pause", help="Pause event capture")
+    subparsers.add_parser("resume", help="Resume event capture")
+
+    # status
+    subparsers.add_parser("status", help="Show collector and spool status")
+
+    # preview
+    p_prev = subparsers.add_parser("preview", help="Preview spooled events")
+    p_prev.add_argument("--limit", type=int, default=20, help="Number of events to display")
+
+    # flush
+    p_flush = subparsers.add_parser("flush", help="Flush spooled events to backend immediately")
+    p_flush.add_argument("--max-batches", type=int, default=50, help="Max batches to flush")
+
+    # doctor
+    subparsers.add_parser("doctor", help="Check backend connectivity and device token")
+
+    # run
+    p_run = subparsers.add_parser("run", help="Run the collector service")
+    p_run.add_argument("--source", default="replay", choices=["replay", "all"], help="Source to run")
+    p_run.add_argument("--log", help="Path to eval log file (for --source replay)")
+    p_run.add_argument("--speed", type=float, default=0.0, help="Replay speed multiplier (0.0=instant)")
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config = CollectorConfig.load_toml(args.config)
+
+    commands = {
+        "consent": cmd_consent,
+        "pause": cmd_pause,
+        "resume": cmd_resume,
+        "status": cmd_status,
+        "preview": cmd_preview,
+        "flush": cmd_flush,
+        "doctor": cmd_doctor,
+        "run": cmd_run,
+    }
+
+    handler = commands.get(args.subcommand)
+    if not handler:
+        parser.print_help()
+        return 1
+    return handler(args, config)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

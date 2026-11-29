@@ -4,7 +4,27 @@ Alembic Head: 0003_windows
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-06: Processing windows and day facts (Completed, pending user verification)
+PH-07: Collector core, delivery and replay (Completed, pending user verification)
+
+## PH-07 Summary
+- **Status:** Completed
+- **What was built:** The workstation collector client (`collector/` package) with TOML/env config, thread-based `Source` protocol, SQLite atomic spool storage with size-cap oldest-first eviction, batcher & uploader delivering to `POST /v1/ingest` with retries/exponential backoff/jitter, employee consent gate (`accept`, `pause`, `resume`), CLI commands (`consent`, `pause`, `resume`, `status`, `preview`, `flush`, `doctor`, `run`), `ReplaySource` mapping eval log files to `RawEvent` streams, and a test suite covering spool eviction, retry idempotency, backoff maths, consent gate, and replay fidelity.
+- **Key files:**
+  - `collector/pyproject.toml`, `collector/requirements.txt`: Packaging & approved dependencies
+  - `collector/oc_collector/config.py`: Collector settings loaded from `collector.toml` / env
+  - `collector/oc_collector/models.py`: `RawEvent`, `IngestBatch`, and `build_raw_event` helper
+  - `collector/oc_collector/sources/base.py`: `Source` protocol and `EmitFn` callback
+  - `collector/oc_collector/sources/replay.py`: `ReplaySource` replaying eval text logs
+  - `collector/oc_collector/spool.py`: SQLite event & batch spool with atomic ops and size cap
+  - `collector/oc_collector/uploader.py`: Batch builder and `POST /v1/ingest` client with backoff
+  - `collector/oc_collector/consent.py`: Notice version verification and pause/resume gate
+  - `collector/oc_collector/cli.py`, `__main__.py`: CLI tool for running, doctor, preview, flush
+  - `collector/tests/`: Tests for models, spool, consent, uploader, replay, and CLI
+- **Interfaces / Routes / Tables:** CLI `oc_collector` (or `python -m oc_collector`), SQLite tables `events` & `batches`
+- **New environment variables:** `COLLECTOR_BACKEND_URL`, `COLLECTOR_DEVICE_TOKEN`, `COLLECTOR_BATCH_INTERVAL_SECONDS`, `COLLECTOR_SPOOL_DB_PATH`, `COLLECTOR_SPOOL_SIZE_CAP`
+- **Verification commands:** `pip install -r requirements.txt` (from `collector/`), `pytest` (from `collector/`), `python -m oc_collector status`
+- **Assumptions and open questions:** Default spool cap set to 50,000 events; notice version defaults to 1.0; logging prints counts and identifiers only, never payloads or authorization headers.
+- **Notes for next phase:** Ready for PH-08 (Collector sources: files and git).
 
 ## PH-06 Summary
 - **Status:** Completed
