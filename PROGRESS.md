@@ -1,46 +1,49 @@
 # Progress
 
-Alembic Head: 0002_ingest
-Locked Contracts: eval_request v1.0, eval_response v1.0
+Alembic Head: 0003_windows
+Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-05: Ingest API and event storage (Completed, pending user verification)
+PH-06: Processing windows and day facts (Completed, pending user verification)
+
+## PH-06 Summary
+- **Status:** Completed
+- **What was built:** Migration `0003_windows` (`activity_windows` table and `late` column on `activity_events`), `WindowRepository` with pg advisory locks and window upserts, `WindowBuilder` (15m alignment, dedup, capping at 200 items, commit/command preservation), `ProcessorWorker` with CLI runner (`--once` / `--loop`), `compute_day_facts` service computing ground-truth facts from all daily events, contract `contracts/day_facts.schema.json` v1.0, Pydantic model `DayFacts`, fixtures `fixtures/day_facts_samples.json`, `eval/log_to_events.py` converter, and comprehensive test suite including 100-seed generator truth test.
+- **Key files:**
+  - `backend/migrations/versions/0003_windows.py`: Alembic migration for `activity_windows` & `late` flag
+  - `backend/app/schemas/day_facts.py`: Pydantic models for DayFacts, ProjectFacts, and BrowserEntry
+  - `contracts/day_facts.schema.json`: JSON Schema v1.0 for DayFacts
+  - `backend/app/repositories/window_repo.py`: Window persistence and advisory locking repository
+  - `backend/app/services/window_builder.py`: Window boundary alignment and item aggregation
+  - `backend/app/services/day_facts.py`: In-memory & DB day facts calculation service
+  - `backend/app/workers/processor.py`: Finalization worker with advisory lock & CLI
+  - `eval/log_to_events.py`: Log-to-RawEvent converter for synthetic days
+  - `backend/tests/test_windows.py`, `test_day_facts_fixtures.py`, `test_processor_and_day_facts.py`: Test suite
+- **Interfaces / Routes / Tables:** Tables `activity_windows`, updated `activity_events`; CLI `python -m app.workers.processor --once|--loop`
+- **New environment variables:** None
+- **Verification commands:** `alembic upgrade head` (from `backend/`), `pytest tests/test_day_facts_fixtures.py tests/test_windows.py tests/test_processor_and_day_facts.py` (from `backend/`)
+- **Assumptions and open questions:** Processor worker defaults to 15m windows and 900s grace period; late events arriving after window finalisation are marked late and excluded from finalised windows.
+- **Notes for next phase:** Ready for PH-07 (Collector core, delivery and replay).
 
 ## PH-05 Summary
 - **Status:** Completed
-- **What was built:** Migration `0002_ingest` (`ingest_batches` and `activity_events` with indexing), `IngestRepository` with atomic transactional insertion & deduplication, `IngestService` performing adapter normalization, container resolution, and subject/attribute redaction with per-event rejection handling, `POST /v1/ingest` endpoint returning 202 with capped rejection list, collector simulation script `scripts/simulate_ingest.py`, and test suite covering fixture ingestion, idempotency/duplicates, partial rejection, payload body size limits, and privacy logging.
-- **Key files:**
-  - `backend/migrations/versions/0002_ingest.py`: Alembic forward migration for batch and event tables
-  - `backend/app/repositories/ingest_repo.py`: SQL operations for batches and events
-  - `backend/app/services/ingest_service.py`: Normalization, redaction, container, and rejection pipeline
-  - `backend/app/api/routes/ingest.py` & `backend/app/api/router.py`: `POST /v1/ingest` route
-  - `scripts/simulate_ingest.py`: CLI simulation runner for posting JSON fixture batches
-  - `backend/tests/test_ingest.py`: End-to-end ingest, duplicate, rejection, 413, and logging tests
-- **Interfaces / Routes / Tables:** `POST /v1/ingest`, tables `ingest_batches`, `activity_events`
-- **New environment variables:** None
-- **Verification commands:** `alembic upgrade head` (from `backend/`), `pytest tests/test_ingest.py` (from `backend/`), `python scripts/simulate_ingest.py --token <token>`
-- **Assumptions and open questions:** None; rejection list is capped at 20 items and re-sent batches return 202 with `duplicate: true`.
-- **Notes for next phase:** Ready for PH-06 (Processing pipeline and windows aggregation).
+- **What was built:** Migration `0002_ingest`, `IngestRepository`, `IngestService`, `POST /v1/ingest` endpoint, simulator script, and tests.
 
 ## PH-04 Summary
 - **Status:** Completed
 - **What was built:** Canonical event schemas, `SourceAdapter` protocol, `AdapterRegistry`, `GenericAdapter`, example adapters, `ContainerResolver`, redaction utilities, and fixture batches.
-- **Key files:** `backend/app/schemas/events.py`, `backend/app/adapters/`, `backend/app/core/containers.py`, `backend/app/core/redaction.py`, `fixtures/ingest_batches.json`, `backend/tests/test_adapters.py`.
 
 ## PH-03 Summary
 - **Status:** Completed
 - **What was built:** Device token authentication, rate limiting, admin CLI, and whoami endpoint.
-- **Key files:** `backend/app/core/security.py`, `backend/app/core/rate_limit.py`, `backend/app/services/auth_service.py`, `backend/app/api/deps.py`, `backend/app/api/routes/device.py`, `backend/app/cli.py`, `backend/tests/test_auth.py`.
 
 ## PH-02 Summary
 - **Status:** Completed
-- **What was built:** Alembic setup (`0001_identity`), psycopg `dict_row` repositories (`EmployeeRepository`, `WorkstationRepository`, `TokenRepository`), and repository test suite.
-- **Key files:** `migrations/versions/0001_identity.py`, `backend/app/repositories/`, `docs/MIGRATIONS.md`.
+- **What was built:** Alembic setup (`0001_identity`), psycopg `dict_row` repositories, and repository test suite.
 
 ## PH-01 Summary
 - **Status:** Completed
-- **What was built:** Layout, request-ID middleware, privacy logging, standard error responses, `/health`, `/health/db`.
-- **Key files:** `backend/app/core/`, `backend/app/api/routes/health.py`, `backend/app/config.py`.
+- **What was built:** App skeleton, request-ID logging, error format, `/health`, `/health/db`, test harness.
 
 ## Done
 - Repo guardrails: .gitignore, .graphifyignore, AGENTS.md
@@ -52,9 +55,11 @@ PH-05: Ingest API and event storage (Completed, pending user verification)
 - PH-03: Device authentication, rate limiting, admin CLI, and whoami endpoint
 - PH-04: Canonical events, source adapter protocol and registry, generic & example adapters, redaction, container resolution, and 3-source fixture batches
 - PH-05: Ingest API, event storage, duplicate rejection, and simulator script
+- PH-06: Processing windows, day facts service, day_facts v1.0 contract, log_to_events converter, and truth tests
 
 ## Next
-- PH-06: Processing pipeline (windows)
+- PH-07: Collector core, delivery and replay
 
 ## Decisions
 - (record decisions D1-D6 here)
+- 1: Python + Ollama replaces OpenClaw (team lead approved). See IMPLEMENTATION_PLAN.md and docs/DECISIONS.md.

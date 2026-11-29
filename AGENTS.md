@@ -15,3 +15,5 @@ Applies to Gemini 3.8 Flash (`low`). Keep answers short and work in small steps.
 11. If requirements are unclear, ask one concise question instead of guessing.
 12. At the end of each task, update `PROGRESS.md` with what changed and what is next.
 13. Treat `contracts/` and `fixtures/` as a locked API contract. Change the JSON Schemas, `backend/app/schemas/eval_contract.py`, the fixtures and the contract tests together, and never in a drive-by edit.
+14. LLM boundary: Python computes every fact and renders every factual line. The LLM only writes short narrative or answers grounded in retrieved text. Every LLM output passes a grounding validator, and failure degrades to facts-only output.
+15. Ollama is the only LLM backend. Target is a CPU-only 8 GB PC: model `qwen2.5:1.5b`, `num_ctx` 4096, one LLM call at a time. Never call a real Ollama server from tests.

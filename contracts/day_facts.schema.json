@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openclaw:contracts:day-facts:1.0",
+  "title": "OpenClaw Day Facts",
+  "description": "Computed ground-truth facts for an employee over a single day. Python computes all facts; LLMs never calculate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "employee",
+    "date",
+    "active_sec",
+    "idle_sec",
+    "projects",
+    "idle_blocks",
+    "total_commits",
+    "total_fixed",
+    "total_open"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "employee_id": {
+      "type": "string"
+    },
+    "employee": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "active_sec": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "idle_sec": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "projects": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ProjectFacts"
+      }
+    },
+    "chrome": {
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/$defs/BrowserEntry"
+      }
+    },
+    "apps": {
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/$defs/AppUsage"
+      }
+    },
+    "idle_blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/IdleBlock"
+      }
+    },
+    "total_commits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_fixed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_open": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "peak_tabs": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "peak_domain": {
+      "type": ["string", "null"]
+    },
+    "longest_session_domain": {
+      "type": ["string", "null"]
+    },
+    "longest_session_title": {
+      "type": ["string", "null"]
+    },
+    "longest_session_duration": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "FileStat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["added", "removed", "edits"],
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edits": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash", "branch", "message"],
+      "properties": {
+        "hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ProjectFacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "files",
+        "commits",
+        "failures_fixed",
+        "failures_open",
+        "fixed_cmds",
+        "open_cmds",
+        "added",
+        "removed",
+        "net"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FileStat"
+          }
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Commit"
+          }
+        },
+        "failures_fixed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures_open": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fixed_cmds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "open_cmds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "net": {
+          "type": "integer"
+        }
+      }
+    },
+    "BrowserEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "type": ["string", "null"]
+        },
+        "domain": {
+          "type": ["string", "null"]
+        },
+        "title": {
+          "type": ["string", "null"]
+        },
+        "tabs": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "duration": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        }
+      }
+    },
+    "IdleBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "duration"],
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AppUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_name", "seconds"],
+      "properties": {
+        "app_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context_tag": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

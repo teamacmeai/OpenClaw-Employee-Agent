@@ -1,0 +1,630 @@
+{
+  "samples": [
+    {
+      "seed": 1,
+      "expected_facts": {
+        "schema_version": "1.0",
+        "employee": "Nadia Karim",
+        "date": "2026-11-20",
+        "active_sec": 8346,
+        "idle_sec": 4809,
+        "projects": {
+          "reporting-dashboard": {
+            "name": "reporting-dashboard",
+            "files": {
+              "src/components/orderSync.tsx": {
+                "added": 55,
+                "removed": 46,
+                "edits": 1
+              },
+              "src/hooks/formState.ts": {
+                "added": 68,
+                "removed": 14,
+                "edits": 1
+              }
+            },
+            "commits": [
+              {
+                "hash": "e90d359",
+                "branch": "feat/userCache",
+                "message": "update formState"
+              }
+            ],
+            "failures_fixed": 1,
+            "failures_open": 0,
+            "fixed_cmds": [
+              "npm run lint"
+            ],
+            "open_cmds": [],
+            "added": 123,
+            "removed": 60,
+            "net": 63
+          }
+        },
+        "chrome": [
+          {
+            "time": "09:14:23",
+            "domain": "grafana.company.internal",
+            "title": "Latency dashboard",
+            "tabs": 15,
+            "duration": 683
+          },
+          {
+            "time": "09:24:22",
+            "domain": "figma.com",
+            "title": "Dashboard mockups",
+            "tabs": 3,
+            "duration": 60
+          },
+          {
+            "time": "10:03:59",
+            "domain": "tanstack.com",
+            "title": "Table pagination docs",
+            "tabs": 18,
+            "duration": 746
+          },
+          {
+            "time": "10:13:12",
+            "domain": "grafana.company.internal",
+            "title": "Latency dashboard",
+            "tabs": 6,
+            "duration": 739
+          },
+          {
+            "time": "10:18:33",
+            "domain": "reddit.com",
+            "title": "Architecture discussion",
+            "tabs": 9,
+            "duration": 599
+          },
+          {
+            "time": "10:27:49",
+            "domain": "stackoverflow.com",
+            "title": "Handling retries in async code",
+            "tabs": 28,
+            "duration": 445
+          }
+        ],
+        "apps": null,
+        "idle_blocks": [
+          {
+            "reason": "screen_locked",
+            "duration": 1463
+          },
+          {
+            "reason": "no_keyboard_mouse_input",
+            "duration": 3346
+          }
+        ],
+        "total_commits": 1,
+        "total_fixed": 1,
+        "total_open": 0,
+        "peak_tabs": 28,
+        "peak_domain": "stackoverflow.com",
+        "longest_session_domain": "tanstack.com",
+        "longest_session_title": "Table pagination docs",
+        "longest_session_duration": 746
+      }
+    },
+    {
+      "seed": 2,
+      "expected_facts": {
+        "schema_version": "1.0",
+        "employee": "Alice Rahman",
+        "date": "2026-11-04",
+        "active_sec": 18933,
+        "idle_sec": 3010,
+        "projects": {
+          "infra-scripts": {
+            "name": "infra-scripts",
+            "files": {
+              "src/orderSync.rs": {
+                "added": 190,
+                "removed": 121,
+                "edits": 4
+              },
+              "internal/formState.go": {
+                "added": 183,
+                "removed": 130,
+                "edits": 3
+              },
+              "src/hooks/rateLimiter.ts": {
+                "added": 95,
+                "removed": 33,
+                "edits": 1
+              }
+            },
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 1,
+            "fixed_cmds": [],
+            "open_cmds": [
+              "npm run build"
+            ],
+            "added": 468,
+            "removed": 284,
+            "net": 184
+          },
+          "admin-portal": {
+            "name": "admin-portal",
+            "files": {
+              "src/pageLayout.rs": {
+                "added": 175,
+                "removed": 101,
+                "edits": 3
+              },
+              "src/styles/formState.css": {
+                "added": 282,
+                "removed": 108,
+                "edits": 3
+              },
+              "internal/paymentRouter.go": {
+                "added": 193,
+                "removed": 39,
+                "edits": 2
+              }
+            },
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 650,
+            "removed": 248,
+            "net": 402
+          }
+        },
+        "chrome": [
+          {
+            "time": "13:57:42",
+            "domain": "youtube.com",
+            "title": "Conference talk recording",
+            "tabs": 8,
+            "duration": 704
+          },
+          {
+            "time": "14:07:12",
+            "domain": "stackoverflow.com",
+            "title": "Handling retries in async code",
+            "tabs": 24,
+            "duration": 774
+          },
+          {
+            "time": "14:12:48",
+            "domain": "stackoverflow.com",
+            "title": "Handling retries in async code",
+            "tabs": 21,
+            "duration": 410
+          },
+          {
+            "time": "14:15:17",
+            "domain": "notion.so",
+            "title": "Release checklist",
+            "tabs": 4,
+            "duration": 627
+          },
+          {
+            "time": "14:20:21",
+            "domain": "docs.python.org",
+            "title": "asyncio reference",
+            "tabs": 22,
+            "duration": 445
+          }
+        ],
+        "apps": null,
+        "idle_blocks": [
+          {
+            "reason": "screen_locked",
+            "duration": 3010
+          }
+        ],
+        "total_commits": 0,
+        "total_fixed": 0,
+        "total_open": 1,
+        "peak_tabs": 24,
+        "peak_domain": "stackoverflow.com",
+        "longest_session_domain": "stackoverflow.com",
+        "longest_session_title": "Handling retries in async code",
+        "longest_session_duration": 774
+      }
+    },
+    {
+      "seed": 3,
+      "expected_facts": {
+        "schema_version": "1.0",
+        "employee": "Tanvir Ahmed",
+        "date": "2026-11-20",
+        "active_sec": 6305,
+        "idle_sec": 6261,
+        "projects": {
+          "checkout-web": {
+            "name": "checkout-web",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          },
+          "docs-site": {
+            "name": "docs-site",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          },
+          "search-api": {
+            "name": "search-api",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          },
+          "billing-service": {
+            "name": "billing-service",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          }
+        },
+        "chrome": [
+          {
+            "time": "08:43:04",
+            "domain": "docs.python.org",
+            "title": "asyncio reference",
+            "tabs": 20,
+            "duration": 550
+          },
+          {
+            "time": "08:47:02",
+            "domain": "docs.python.org",
+            "title": "asyncio reference",
+            "tabs": 18,
+            "duration": 809
+          }
+        ],
+        "apps": null,
+        "idle_blocks": [
+          {
+            "reason": "screen_locked",
+            "duration": 3495
+          },
+          {
+            "reason": "screen_locked",
+            "duration": 1917
+          },
+          {
+            "reason": "screen_locked",
+            "duration": 849
+          }
+        ],
+        "total_commits": 0,
+        "total_fixed": 0,
+        "total_open": 0,
+        "peak_tabs": 20,
+        "peak_domain": "docs.python.org",
+        "longest_session_domain": "docs.python.org",
+        "longest_session_title": "asyncio reference",
+        "longest_session_duration": 809
+      }
+    },
+    {
+      "seed": 4,
+      "expected_facts": {
+        "schema_version": "1.0",
+        "employee": "Tanvir Ahmed",
+        "date": "2026-11-11",
+        "active_sec": 27728,
+        "idle_sec": 0,
+        "projects": {
+          "billing-service": {
+            "name": "billing-service",
+            "files": {
+              "lib/rateLimiter.js": {
+                "added": 324,
+                "removed": 92,
+                "edits": 4
+              },
+              "internal/searchIndex.go": {
+                "added": 25,
+                "removed": 26,
+                "edits": 1
+              },
+              "src/components/formState.tsx": {
+                "added": 169,
+                "removed": 37,
+                "edits": 3
+              }
+            },
+            "commits": [
+              {
+                "hash": "e85bda6",
+                "branch": "feat/rateLimiter",
+                "message": "update userCache"
+              }
+            ],
+            "failures_fixed": 1,
+            "failures_open": 2,
+            "fixed_cmds": [
+              "npm run lint"
+            ],
+            "open_cmds": [
+              "cargo test",
+              "npm run lint"
+            ],
+            "added": 518,
+            "removed": 155,
+            "net": 363
+          },
+          "inventory-service": {
+            "name": "inventory-service",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          },
+          "search-api": {
+            "name": "search-api",
+            "files": {
+              "src/formState.rs": {
+                "added": 159,
+                "removed": 96,
+                "edits": 3
+              },
+              "app/rateLimiter.py": {
+                "added": 169,
+                "removed": 26,
+                "edits": 3
+              },
+              "src/hooks/orderSync.ts": {
+                "added": 47,
+                "removed": 50,
+                "edits": 1
+              }
+            },
+            "commits": [
+              {
+                "hash": "1f7a139",
+                "branch": "feat/eventBus",
+                "message": "update pageLayout"
+              },
+              {
+                "hash": "67edf17",
+                "branch": "feat/eventBus",
+                "message": "update paymentRouter"
+              }
+            ],
+            "failures_fixed": 1,
+            "failures_open": 0,
+            "fixed_cmds": [
+              "go test ./..."
+            ],
+            "open_cmds": [],
+            "added": 375,
+            "removed": 172,
+            "net": 203
+          },
+          "notifications-worker": {
+            "name": "notifications-worker",
+            "files": {
+              "src/services/searchIndex.ts": {
+                "added": 106,
+                "removed": 27,
+                "edits": 2
+              },
+              "src/formState.rs": {
+                "added": 189,
+                "removed": 48,
+                "edits": 2
+              }
+            },
+            "commits": [
+              {
+                "hash": "5a9fad6",
+                "branch": "feat/pageLayout",
+                "message": "update pageLayout"
+              },
+              {
+                "hash": "cf2861c",
+                "branch": "feat/metricsExporter",
+                "message": "update tokenRefresh"
+              }
+            ],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 295,
+            "removed": 75,
+            "net": 220
+          }
+        },
+        "chrome": [
+          {
+            "time": "11:44:15",
+            "domain": "jira.company.internal",
+            "title": "Sprint board",
+            "tabs": 8,
+            "duration": 886
+          },
+          {
+            "time": "11:52:46",
+            "domain": "reddit.com",
+            "title": "Architecture discussion",
+            "tabs": 27,
+            "duration": 249
+          },
+          {
+            "time": "14:35:29",
+            "domain": "figma.com",
+            "title": "Dashboard mockups",
+            "tabs": 11,
+            "duration": 291
+          },
+          {
+            "time": "14:44:34",
+            "domain": "youtube.com",
+            "title": "Conference talk recording",
+            "tabs": 14,
+            "duration": 151
+          },
+          {
+            "time": "16:08:43",
+            "domain": "stackoverflow.com",
+            "title": "Handling retries in async code",
+            "tabs": 20,
+            "duration": 795
+          }
+        ],
+        "apps": null,
+        "idle_blocks": [],
+        "total_commits": 5,
+        "total_fixed": 2,
+        "total_open": 2,
+        "peak_tabs": 27,
+        "peak_domain": "reddit.com",
+        "longest_session_domain": "jira.company.internal",
+        "longest_session_title": "Sprint board",
+        "longest_session_duration": 886
+      }
+    },
+    {
+      "seed": 6,
+      "expected_facts": {
+        "schema_version": "1.0",
+        "employee": "Rafi Chowdhury",
+        "date": "2026-11-04",
+        "active_sec": 12512,
+        "idle_sec": 778,
+        "projects": {
+          "infra-scripts": {
+            "name": "infra-scripts",
+            "files": {
+              "app/metricsExporter.py": {
+                "added": 203,
+                "removed": 308,
+                "edits": 3
+              }
+            },
+            "commits": [
+              {
+                "hash": "16bf60b",
+                "branch": "feat/invoiceBuilder",
+                "message": "update metricsExporter"
+              }
+            ],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 203,
+            "removed": 308,
+            "net": -105
+          },
+          "docs-site": {
+            "name": "docs-site",
+            "files": {
+              "src/styles/paymentRouter.css": {
+                "added": 98,
+                "removed": 42,
+                "edits": 2
+              },
+              "internal/eventBus.go": {
+                "added": 100,
+                "removed": 59,
+                "edits": 2
+              },
+              "src/components/invoiceBuilder.tsx": {
+                "added": 24,
+                "removed": 27,
+                "edits": 1
+              }
+            },
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 222,
+            "removed": 128,
+            "net": 94
+          },
+          "reporting-dashboard": {
+            "name": "reporting-dashboard",
+            "files": {},
+            "commits": [],
+            "failures_fixed": 0,
+            "failures_open": 0,
+            "fixed_cmds": [],
+            "open_cmds": [],
+            "added": 0,
+            "removed": 0,
+            "net": 0
+          }
+        },
+        "chrome": [
+          {
+            "time": "11:01:40",
+            "domain": "reddit.com",
+            "title": "Architecture discussion",
+            "tabs": 28,
+            "duration": 837
+          },
+          {
+            "time": "13:07:24",
+            "domain": "tanstack.com",
+            "title": "Table pagination docs",
+            "tabs": 18,
+            "duration": 711
+          },
+          {
+            "time": "13:13:12",
+            "domain": "figma.com",
+            "title": "Dashboard mockups",
+            "tabs": 11,
+            "duration": 235
+          }
+        ],
+        "apps": null,
+        "idle_blocks": [
+          {
+            "reason": "no_keyboard_mouse_input",
+            "duration": 778
+          }
+        ],
+        "total_commits": 1,
+        "total_fixed": 0,
+        "total_open": 0,
+        "peak_tabs": 28,
+        "peak_domain": "reddit.com",
+        "longest_session_domain": "reddit.com",
+        "longest_session_title": "Architecture discussion",
+        "longest_session_duration": 837
+      }
+    }
+  ]
+}
