@@ -15,8 +15,18 @@ from app.repositories.workstation_repo import WorkstationRepository
 from app.schemas.events import CanonicalEvent, RawEvent
 from app.services.day_facts import compute_day_facts
 from app.workers.processor import ProcessorWorker, employee_lock_key
-from eod_synth import generate_log
-from log_to_events import log_to_raw_events
+
+try:
+    from eod_synth import generate_log
+    from log_to_events import log_to_raw_events
+except ModuleNotFoundError:
+    import sys
+    from pathlib import Path
+    eval_dir = Path(__file__).resolve().parent.parent.parent / "eval"
+    if str(eval_dir) not in sys.path:
+        sys.path.insert(0, str(eval_dir))
+    from eod_synth import generate_log
+    from log_to_events import log_to_raw_events
 
 
 @pytest.mark.db
