@@ -64,6 +64,91 @@ class SpoolStorage:
                 );
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS session_checkpoints (
+                    session_id TEXT PRIMARY KEY,
+                    start_time TEXT NOT NULL,
+                    last_checkpoint_time TEXT NOT NULL,
+                    active_seconds REAL NOT NULL DEFAULT 0.0,
+                    idle_seconds REAL NOT NULL DEFAULT 0.0,
+                    status TEXT NOT NULL DEFAULT 'open' -- 'open', 'closed'
+                );
+                """
+            )
+            conn.commit()
+
+    def get_open_session_checkpoint(self) -> Optional[Dict[str, Any]]:
+        """Fetch the most recent unclosed session checkpoint, if any."""
+        with self._lock, self._get_connection() as conn:
+            cursor = conn.execute(
+                """
+                SELECT session_id, start_time, last_checkpoint_time, active_seconds, idle_seconds, status
+                FROM session_checkpoints
+                WHERE status = 'open'
+                ORDER BY last_checkpoint_time DESC
+                LIMIT 1;
+                """
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return {
+                "session_id": row[0],
+                "start_time": row[1],
+                "last_checkpoint_time": row[2],
+                "active_seconds": float(row[3]),
+                "idle_seconds": float(row[4]),
+                "status": row[5],
+            }
+
+    def save_session_checkpoint(
+        self,
+        session_id: str,
+        start_time: str,
+        last_checkpoint_time: str,
+        active_seconds: float,
+        idle_seconds: float,
+        status: str = "open",
+    ) -> None:
+        """Upsert a session checkpoint."""
+        with self._lock, self._get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO session_checkpoints (
+                    session_id, start_time, last_checkpoint_time, active_seconds, idle_seconds, status
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id) DO UPDATE SET
+                    last_checkpoint_time = excluded.last_checkpoint_time,
+                    active_seconds = excluded.active_seconds,
+                    idle_seconds = excluded.idle_seconds,
+                    status = excluded.status;
+                """,
+                (session_id, start_time, last_checkpoint_time, active_seconds, idle_seconds, status),
+            )
+            conn.commit()
+
+    def close_session_checkpoint(self, session_id: str, end_time: Optional[str] = None) -> None:
+        """Mark a session checkpoint as closed."""
+        with self._lock, self._get_connection() as conn:
+            if end_time:
+                conn.execute(
+                    """
+                    UPDATE session_checkpoints
+                    SET status = 'closed', last_checkpoint_time = ?
+                    WHERE session_id = ?;
+                    """,
+                    (end_time, session_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE session_checkpoints
+                    SET status = 'closed'
+                    WHERE session_id = ?;
+                    """,
+                    (session_id,),
+                )
             conn.commit()
 
     def get_repo_last_hash(self, repo_path: str) -> Optional[str]:

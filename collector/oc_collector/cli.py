@@ -11,10 +11,15 @@ import httpx
 from oc_collector.config import CollectorConfig
 from oc_collector.consent import ConsentGate
 from oc_collector.models import RawEvent
+from oc_collector.platform import get_platform_probes
+from oc_collector.sources.app_focus import AppFocusSource
 from oc_collector.sources.base import Source
 from oc_collector.sources.files import FileWatcherSource
 from oc_collector.sources.git import GitCommitSource
+from oc_collector.sources.idle import IdleSource
 from oc_collector.sources.replay import ReplaySource
+from oc_collector.sources.session import SessionSource
+from oc_collector.sources.terminal import TerminalSource
 from oc_collector.spool import SpoolStorage
 from oc_collector.uploader import BatchUploader
 
@@ -127,6 +132,31 @@ def cmd_doctor(args: argparse.Namespace, config: CollectorConfig) -> int:
         return 1
 
 
+def cmd_hook_snippet(args: argparse.Namespace, config: CollectorConfig) -> int:
+    shell = getattr(args, "shell", "powershell").lower()
+    hooks_dir = Path(__file__).resolve().parent / "hooks"
+
+    if shell in ("powershell", "ps1", "pwsh"):
+        hook_file = hooks_dir / "powershell_hook.ps1"
+        print("# --- Add this snippet to your $PROFILE ---")
+        if hook_file.is_file():
+            print(hook_file.read_text(encoding="utf-8"))
+        print("# Trigger Invoke-OpenClawPreCommand in your prompt function or Set-PSReadLineKeyHandler.")
+        print("# ----------------------------------------")
+        return 0
+    elif shell in ("bash", "sh", "zsh"):
+        hook_file = hooks_dir / "bash_hook.sh"
+        print("# --- Add this snippet to your ~/.bashrc or ~/.zshrc ---")
+        if hook_file.is_file():
+            print(hook_file.read_text(encoding="utf-8"))
+        print("# Trigger openclaw_preexec in your PROMPT_COMMAND or preexec hook.")
+        print("# -----------------------------------------------------")
+        return 0
+    else:
+        print(f"Unknown shell '{shell}'. Supported: powershell, bash.", file=sys.stderr)
+        return 1
+
+
 def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
     gate = ConsentGate(config.consent_file_path)
     if not gate.is_consented():
@@ -142,19 +172,44 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
             spool.append_event(event)
 
     sources: List[Source] = []
+    session_src: Optional[SessionSource] = None
+    idle_src: Optional[IdleSource] = None
+    app_focus_src: Optional[AppFocusSource] = None
+
     if args.source == "replay":
         if not args.log:
             print("Error: --log path required when --source replay", file=sys.stderr)
             return 1
         replay_source = ReplaySource(args.log, speed=args.speed)
         sources.append(replay_source)
-    elif args.source == "files":
-        sources.append(FileWatcherSource(config))
-    elif args.source == "git":
-        sources.append(GitCommitSource(config, spool))
-    elif args.source == "all":
-        sources.append(FileWatcherSource(config))
-        sources.append(GitCommitSource(config, spool))
+    else:
+        # Resolve platform probes for live sources
+        fg_probe = None
+        idle_probe = None
+        try:
+            fg_probe, idle_probe = get_platform_probes()
+        except NotImplementedError as exc:
+            if args.source in ("session", "idle", "app_focus", "all"):
+                logger.warning("Platform probes not implemented on this OS: %s", exc)
+
+        if args.source in ("session", "all"):
+            if idle_probe:
+                session_src = SessionSource(config, spool, idle_probe)
+                sources.append(session_src)
+        if args.source in ("idle", "all"):
+            if idle_probe:
+                idle_src = IdleSource(config, idle_probe)
+                sources.append(idle_src)
+        if args.source in ("app_focus", "all"):
+            if fg_probe:
+                app_focus_src = AppFocusSource(config, fg_probe)
+                sources.append(app_focus_src)
+        if args.source in ("terminal", "all"):
+            sources.append(TerminalSource(config))
+        if args.source in ("files", "all"):
+            sources.append(FileWatcherSource(config))
+        if args.source in ("git", "all"):
+            sources.append(GitCommitSource(config, spool))
 
     threads: List[threading.Thread] = []
     for s in sources:
@@ -193,6 +248,12 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
         stop_event.set()
         for s in sources:
             s.stop()
+        if idle_src:
+            idle_src.flush_on_exit(emitter)
+        if app_focus_src:
+            app_focus_src.flush_on_exit(emitter)
+        if session_src:
+            session_src.close_current_session(emitter)
         with uploader_lock:
             uploader.flush_all(max_batches=50)
         logger.info("Collector stopped.")
@@ -228,9 +289,18 @@ def build_parser() -> argparse.ArgumentParser:
     # doctor
     subparsers.add_parser("doctor", help="Check backend connectivity and device token")
 
+    # hook-snippet
+    p_hook = subparsers.add_parser("hook-snippet", help="Print shell hook snippet for terminal activity capture")
+    p_hook.add_argument("--shell", default="powershell", choices=["powershell", "bash"], help="Shell type")
+
     # run
     p_run = subparsers.add_parser("run", help="Run the collector service")
-    p_run.add_argument("--source", default="all", choices=["replay", "files", "git", "all"], help="Source to run")
+    p_run.add_argument(
+        "--source",
+        default="all",
+        choices=["replay", "files", "git", "session", "idle", "app_focus", "terminal", "all"],
+        help="Source to run",
+    )
     p_run.add_argument("--log", help="Path to eval log file (for --source replay)")
     p_run.add_argument("--speed", type=float, default=0.0, help="Replay speed multiplier (0.0=instant)")
 
@@ -250,6 +320,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "preview": cmd_preview,
         "flush": cmd_flush,
         "doctor": cmd_doctor,
+        "hook-snippet": cmd_hook_snippet,
         "run": cmd_run,
     }
 

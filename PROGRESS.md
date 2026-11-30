@@ -4,7 +4,31 @@ Alembic Head: 0003_windows
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-08: Collector sources: files and git (Completed, pending user verification)
+PH-09: Collector sources: session, idle, apps, terminal (Windows first) (Completed, pending user verification)
+
+## PH-09 Summary
+- **Status:** Completed
+- **What was built:** OS platform abstraction with Windows `ctypes` implementation (`WindowsForegroundProbe`, `WindowsIdleProbe`) and Linux/macOS stubs; session source with 60s checkpoints and crash/shutdown recovery; idle source tracking `no_keyboard_mouse_input` and `screen_locked` blocks >= threshold (default 300s); app-focus source sampling foreground app, categorizing with context tags (IDE, CLI, browser, comms, design, other), and dropping `ignored_apps` without ever reading or sending window titles; `working_hours` policy enforcement; terminal source tailing shell hook JSON-lines spool with command normalization (up to 3 tokens) and allowlist (`npm`, `pnpm`, `yarn`, `pytest`, `go`, `cargo`, `make`, `dotnet`, `mvn`, `gradle`); PowerShell and bash shell hook scripts with `hook-snippet` CLI command.
+- **Key files:**
+  - `collector/requirements.txt`: Added approved dependency `psutil==7.0.0`
+  - `collector/oc_collector/config.py`: Added `ignored_apps`, `working_hours`, `terminal_hook_spool_path`, `idle_threshold_seconds`
+  - `collector/oc_collector/policy.py`: Working hours validation logic
+  - `collector/oc_collector/platform/base.py`, `windows.py`, `linux.py`, `darwin.py`, `__init__.py`: OS probe abstraction and implementations
+  - `collector/oc_collector/spool.py`: Added SQLite `session_checkpoints` table with upsert, query, and close helpers
+  - `collector/oc_collector/sources/session.py`: Session lifecycle tracking with 60s checkpoints and crash recovery
+  - `collector/oc_collector/sources/idle.py`: Idle blocks and screen lock tracking
+  - `collector/oc_collector/sources/app_focus.py`: Foreground app focus sampling, context categorization, and aggregation
+  - `collector/oc_collector/sources/terminal.py`: Shell spool tailer, command allowlist and normalization
+  - `collector/oc_collector/hooks/powershell_hook.ps1`, `bash_hook.sh`: Shell hooks
+  - `collector/oc_collector/cli.py`: Added `hook-snippet` command and wired sources into `run`
+  - `collector/tests/test_sources_os.py`: Unit tests for probes, working hours, sessions, idle, apps, and terminal tailer
+- **Interfaces / Routes / Tables:** Spool table `session_checkpoints`; CLI commands `oc_collector hook-snippet --shell powershell|bash`, `oc_collector run --source session|idle|app_focus|terminal|all`
+- **New environment variables:** None (`COLLECTOR_WORKING_HOURS`, `COLLECTOR_IGNORED_APPS` supported via standard `COLLECTOR_` prefix)
+- **Verification commands:**
+  - `pip install -r collector/requirements.txt`
+  - `pytest collector/tests`
+- **Assumptions and open questions:** Default working hours allow 24/7 if unspecified; idle threshold default is 300 s; terminal hooks spool to `~/.openclaw/terminal_spool.jsonl` unless overridden by `OPENCLAW_TERMINAL_SPOOL`.
+- **Notes for next phase:** Ready for PH-10 (Ollama client, narrative guard and eval harness).
 
 ## PH-08 Summary
 - **Status:** Completed

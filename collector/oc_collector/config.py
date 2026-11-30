@@ -42,8 +42,13 @@ class CollectorConfig(BaseSettings):
             "app_focus": 30,
             "idle": 5,
             "git": 30,
+            "session_checkpoint": 60,
         }
     )
+    ignored_apps: List[str] = Field(default_factory=list)
+    working_hours: Optional[str] = Field(default=None)  # e.g. "08:00-19:00" or "08:00-19:00:mon,tue,wed,thu,fri"
+    terminal_hook_spool_path: Optional[str] = Field(default="terminal_spool.jsonl")
+    idle_threshold_seconds: int = Field(default=300, ge=1)
     consent_file_path: str = Field(default="consent.json")
 
     @classmethod
