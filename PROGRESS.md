@@ -1,32 +1,39 @@
 # Progress
 
-Alembic Head: 0005_reports
+Alembic Head: 0006_access
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-11: Daily reports and scheduler (Completed, pending user verification)
+PH-12: Reporting API, RBAC and audit (Completed, pending user verification)
+
+## PH-12 Summary
+- **Status:** Completed
+- **What was built:** Migration `0006_access` adding `employees.access_role` (`employee|manager|admin`), `user_tokens` table with expiration/revocation, and `audit_log` table; repositories `UserTokenRepository` and `AuditLogRepository`, with updates to `EmployeeRepository` and `DailyReportRepository`; CLI command `issue-user-token` and `--access-role` flag for `register-employee`; FastAPI security dependencies `require_user` and `require_role(...)`; stable Pydantic OpenAPI schemas for reports and audit logs in `app/schemas/reporting_api.py`; routes `GET /v1/me/reports` (paginated own reports), `GET /v1/me/reports/{day}` (own full report), `GET /v1/team/summary` (manager/admin aggregated metrics only without file paths/commit messages), `GET /v1/team/employees/{id}/report` (manager/admin summary view without raw events/commits/files, audited on read), and `GET /v1/admin/audit` (admin audit log); test suite covering RBAC across all 3 roles, token expiration/revocation, audit logging, and guardrails against sensitive data leakage.
+- **Key files:**
+  - `backend/migrations/versions/0006_access.py`: Alembic migration for access roles, user tokens, audit log
+  - `backend/app/repositories/user_token_repo.py`: User token data access
+  - `backend/app/repositories/audit_repo.py`: Audit log data access
+  - `backend/app/repositories/employee_repo.py`: Added access_role column & update method
+  - `backend/app/repositories/report_repo.py`: Added count_reports for pagination
+  - `backend/app/core/security.py`: User token generation (`ocu_*`)
+  - `backend/app/services/auth_service.py`: UserAuthService and UserIdentity
+  - `backend/app/api/deps.py`: `require_user` and `require_role(...)` dependencies
+  - `backend/app/schemas/reporting_api.py`: Pydantic response models for reporting & audit
+  - `backend/app/api/routes/reports.py`: Own reports, team summary, employee summary, and audit endpoints
+  - `backend/app/cli.py`: Admin CLI `issue-user-token` and employee registration role option
+  - `backend/tests/test_rbac_reporting.py`: RBAC, aggregation privacy guardrail, and audit verification tests
+- **Interfaces / Routes / Tables:** Tables: `employees` (column `access_role`), `user_tokens`, `audit_log`; Routes: `GET /v1/me/reports`, `GET /v1/me/reports/{day}`, `GET /v1/team/summary`, `GET /v1/team/employees/{id}/report`, `GET /v1/admin/audit`; CLI: `python -m app.cli issue-user-token --employee-id <UUID> [--expires-at <ISO>]`
+- **New environment variables:** None
+- **Verification commands:**
+  - `alembic -c backend/alembic.ini upgrade head`
+  - `pytest backend/tests/test_rbac_reporting.py`
+  - `python -m backend.app.cli --help` (or from `backend/`: `python -m app.cli --help`)
+- **Assumptions and open questions:** Manager reading own summary view also writes audit row cleanly for consistency. Default access_role for new employees is 'employee'.
+- **Notes for next phase:** Ready for PH-13 (Enrollment, org policy and device management).
 
 ## PH-11 Summary
 - **Status:** Completed
-- **What was built:** Migration `0005_reports` adding `daily_reports` table with unique constraint on `(employee_id, day)`, status checks, and indexes; `DailyReportRepository` with idempotent upsert, retrieval, listing, and daily LLM run counting; deterministic Markdown renderer in `app/reporting/renderer.py` matching eval ground-truth formatting and omitting missing data; `ReportService` computing `DayFacts`, checking capture consent, generating grounded narratives under Ollama/concurrency constraints, rendering Markdown, and upserting reports; `WorkerScheduler` and CLI runner (`python -m app.workers.run` / `python -m app.workers`) with 60s window processing, 2h facts-only heartbeat reports, 18:00 EOD narrative reports, and 09:00 late yesterday report regenerations; test suite verifying 100 seeds renderer truth and end-to-end ingest-generate-validate pipeline.
-- **Key files:**
-  - `backend/migrations/versions/0005_reports.py`: Alembic migration for `daily_reports` table
-  - `backend/app/repositories/report_repo.py`, `__init__.py`: Repository for `daily_reports`
-  - `backend/app/reporting/renderer.py`, `__init__.py`: Deterministic report renderer
-  - `backend/app/services/report_service.py`, `__init__.py`: Report generation service
-  - `backend/app/workers/scheduler.py`: Worker scheduler for periodic tasks
-  - `backend/app/workers/run.py`, `__main__.py`: Worker CLI runner and daemon loop
-  - `backend/app/config.py`: Added reporting and scheduler configuration settings
-  - `backend/tests/test_reporting.py`: 100-seed truth and end-to-end integration tests
-- **Interfaces / Routes / Tables:** Table `daily_reports`; CLI `python -m app.workers.run [--once heartbeat|eod|late|windows] [--loop] [--day YYYY-MM-DD] [--employee UUID]`
-- **New environment variables:** `CONTAINER_LABEL`, `HEARTBEAT_INTERVAL_HOURS`, `EOD_TIME`, `EOD_TIMEZONE`, `DAILY_LLM_CAP_PER_EMPLOYEE`
-- **Verification commands:**
-  - `alembic -c backend/alembic.ini upgrade head`
-  - `pytest backend/tests/test_reporting.py`
-  - `python -m backend.app.workers.run --once heartbeat` (or from `backend/`: `python -m app.workers.run --once heartbeat`)
-  - `python -m backend.app.workers.run --once eod` (or from `backend/`: `python -m app.workers.run --once eod`)
-- **Assumptions and open questions:** Consents table is introduced in PH-13; until then, active employee status functions as consent gate. EOD defaults to 18:00 Asia/Dhaka.
-- **Notes for next phase:** Ready for PH-12 (Reporting API, RBAC and audit).
+- **What was built:** Migration `0005_reports` adding `daily_reports` table; `DailyReportRepository`; deterministic Markdown renderer; `ReportService`; `WorkerScheduler` and CLI runner with periodic tasks; test suite verifying truth and end-to-end pipeline.
 
 ## PH-10 Summary
 - **Status:** Completed

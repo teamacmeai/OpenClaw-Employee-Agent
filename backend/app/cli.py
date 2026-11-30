@@ -3,15 +3,17 @@ import sys
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from app.core.security import generate_device_token
+from app.core.security import generate_device_token, generate_user_token
 from app.db.pool import close_pool, connection
 from app.repositories.employee_repo import EmployeeRepository
 from app.repositories.token_repo import TokenRepository
+from app.repositories.user_token_repo import UserTokenRepository
 from app.repositories.workstation_repo import WorkstationRepository
 
 
 def register_employee(args: argparse.Namespace) -> None:
     employee_id = UUID(args.id) if args.id else uuid4()
+    access_role = getattr(args, "access_role", "employee") or "employee"
     with connection() as conn:
         repo = EmployeeRepository(conn)
         existing = repo.get_by_external_ref(args.external_ref)
@@ -23,12 +25,14 @@ def register_employee(args: argparse.Namespace) -> None:
             external_ref=args.external_ref,
             display_name=args.display_name,
             role_id=args.role_id,
+            access_role=access_role,
         )
         print(f"Employee registered successfully:")
         print(f"  ID: {created['id']}")
         print(f"  External Ref: {created['external_ref']}")
         print(f"  Display Name: {created['display_name']}")
         print(f"  Role ID: {created['role_id']}")
+        print(f"  Access Role: {created['access_role']}")
         print(f"  Status: {created['status']}")
 
 
@@ -85,6 +89,37 @@ def issue_token(args: argparse.Namespace) -> None:
         print(f"  Token: {raw_token}")
 
 
+def issue_user_token(args: argparse.Namespace) -> None:
+    employee_id = UUID(args.employee_id)
+    token_id = UUID(args.id) if args.id else uuid4()
+    expires_at = datetime.fromisoformat(args.expires_at) if args.expires_at else None
+
+    raw_token, prefix, token_hash = generate_user_token()
+
+    with connection() as conn:
+        emp_repo = EmployeeRepository(conn)
+        emp = emp_repo.get_by_id(employee_id)
+        if not emp:
+            print(f"Error: Employee ID {employee_id} not found", file=sys.stderr)
+            sys.exit(1)
+
+        user_tok_repo = UserTokenRepository(conn)
+        created = user_tok_repo.create(
+            id=token_id,
+            employee_id=employee_id,
+            prefix=prefix,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        print("User token issued successfully.")
+        print(f"  Token ID: {created['id']}")
+        print(f"  Employee ID: {created['employee_id']}")
+        print(f"  Prefix: {created['prefix']}")
+        print(f"  Expires At: {created['expires_at']}")
+        print(f"  IMPORTANT: Store this token safely. It will not be shown again:")
+        print(f"  Token: {raw_token}")
+
+
 def revoke_token(args: argparse.Namespace) -> None:
     token_id = UUID(args.token_id)
     with connection() as conn:
@@ -127,6 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_emp.add_argument("--external-ref", required=True, help="External reference ID (unique)")
     p_emp.add_argument("--display-name", required=True, help="Employee display name")
     p_emp.add_argument("--role-id", required=True, help="Role identifier")
+    p_emp.add_argument("--access-role", required=False, default="employee", choices=["employee", "manager", "admin"], help="Access role (employee|manager|admin)")
     p_emp.add_argument("--id", required=False, help="Explicit UUID (optional)")
     p_emp.set_defaults(func=register_employee)
 
@@ -143,6 +179,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_tok.add_argument("--expires-at", required=False, help="Expiration date/time (ISO format, optional)")
     p_tok.add_argument("--id", required=False, help="Explicit UUID (optional)")
     p_tok.set_defaults(func=issue_token)
+
+    # issue-user-token
+    p_utok = subparsers.add_parser("issue-user-token", help="Issue a new user token for an employee")
+    p_utok.add_argument("--employee-id", required=True, help="Employee UUID")
+    p_utok.add_argument("--expires-at", required=False, help="Expiration date/time (ISO format, optional)")
+    p_utok.add_argument("--id", required=False, help="Explicit UUID (optional)")
+    p_utok.set_defaults(func=issue_user_token)
 
     # revoke-token
     p_rev = subparsers.add_parser("revoke-token", help="Revoke an existing token by ID")

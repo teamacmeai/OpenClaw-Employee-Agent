@@ -6,7 +6,7 @@ from fastapi import Depends, Header, HTTPException, status
 from app.config import get_settings
 from app.core.rate_limit import TokenBucketRateLimiter
 from app.db.pool import connection
-from app.services.auth_service import AuthService, AuthenticationError, DeviceIdentity
+from app.services.auth_service import AuthService, AuthenticationError, DeviceIdentity, UserAuthService, UserIdentity
 
 logger = logging.getLogger(__name__)
 
@@ -65,3 +65,56 @@ def require_device(
         )
 
     return identity
+
+
+def require_user(
+    authorization: Annotated[str | None, Header()] = None,
+) -> UserIdentity:
+    """FastAPI dependency requiring valid Bearer user token.
+
+    Missing, malformed, invalid, revoked, expired tokens, or inactive employees
+    return 401 with standard message.
+    """
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        with connection() as conn:
+            service = UserAuthService(conn)
+            identity = service.authenticate(token)
+    except AuthenticationError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return identity
+
+
+def require_role(*allowed_roles: str):
+    """Factory creating a dependency that checks if the authenticated user has one of allowed_roles."""
+
+    def role_checker(
+        user: Annotated[UserIdentity, Depends(require_user)],
+    ) -> UserIdentity:
+        if user.access_role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )
+        return user
+
+    return role_checker

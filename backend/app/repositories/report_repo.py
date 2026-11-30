@@ -125,3 +125,34 @@ class DailyReportRepository:
             cur.execute(query, (employee_id, day))
             row = cur.fetchone()
             return int(row["total"]) if row else 0
+
+    def count_reports(
+        self,
+        employee_id: Optional[UUID] = None,
+        day: Optional[date] = None,
+        from_day: Optional[date] = None,
+        to_day: Optional[date] = None,
+    ) -> int:
+        """Count reports matching filter criteria."""
+        conditions: List[str] = []
+        params: List[Any] = []
+
+        if employee_id is not None:
+            conditions.append("employee_id = %s")
+            params.append(employee_id)
+        if day is not None:
+            conditions.append("day = %s")
+            params.append(day)
+        if from_day is not None:
+            conditions.append("day >= %s")
+            params.append(from_day)
+        if to_day is not None:
+            conditions.append("day <= %s")
+            params.append(to_day)
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        query = f"SELECT COUNT(*) AS total FROM daily_reports {where_clause};"
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(query, tuple(params))
+            row = cur.fetchone()
+            return int(row["total"]) if row else 0
