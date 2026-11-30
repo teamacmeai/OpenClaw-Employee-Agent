@@ -1,13 +1,16 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_env_file_path = Path(__file__).resolve().parent.parent / ".env"
 
 
 class Settings(BaseSettings):
     """Application settings, loaded from environment variables and `.env`."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_env_file_path) if _env_file_path.exists() else ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -32,6 +35,13 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = 60.0
     narrative_enabled: bool = True
     narrative_max_attempts: int = 2
+
+    # Reporting and scheduler settings
+    container_label: str = "project"
+    heartbeat_interval_hours: int = 2
+    eod_time: str = "18:00"
+    eod_timezone: str = "Asia/Dhaka"
+    daily_llm_cap_per_employee: int = 5
 
 
 @lru_cache
