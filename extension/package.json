@@ -1,0 +1,5 @@
+{
+  "name": "openclaw-activity-extension",
+  "private": true,
+  "type": "module"
+}

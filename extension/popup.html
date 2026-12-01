@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OpenClaw Activity</title>
+  <style>
+    body { font-family: system-ui, sans-serif; width: 260px; margin: 12px; font-size: 13px; color: #1f2937; }
+    h3 { margin: 0 0 8px 0; font-size: 14px; }
+    .row { margin-bottom: 8px; }
+    .muted { color: #6b7280; font-size: 11px; }
+    input { width: 100%; box-sizing: border-box; padding: 5px; margin-top: 3px; }
+    button { padding: 5px 8px; cursor: pointer; margin-right: 4px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h3>OpenClaw Activity <span id="version" class="muted"></span></h3>
+  <div class="row">Status: <strong id="status">...</strong></div>
+
+  <div id="pairSection" class="row hidden">
+    <label>Pairing Code
+      <input id="pairingCode" type="password" placeholder="Paste pairing code">
+    </label>
+    <label>Bridge Port
+      <input id="bridgePort" type="number" value="18765">
+    </label>
+    <div style="margin-top:6px;">
+      <button id="pairBtn">Pair</button>
+    </div>
+  </div>
+
+  <div id="controlsSection" class="hidden">
+    <div class="row">
+      <button id="pauseBtn">Pause</button>
+    </div>
+    <div id="siteSection" class="row hidden">
+      <div>Site: <strong id="currentDomain"></strong> (<span id="classification"></span>)</div>
+      <div style="margin-top:6px;">
+        <button id="markWorkBtn">Work</button>
+        <button id="markPrivateBtn">Private</button>
+        <button id="markResetBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

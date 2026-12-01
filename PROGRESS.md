@@ -4,7 +4,21 @@ Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-14: Collector control API, local policy and secure token storage (Completed, pending user verification)
+PH-15: Browser extension and collector browser bridge (Completed, pending user verification)
+
+## PH-15 Summary
+- **Status:** Completed (pending user `node --test` and `pytest` verification)
+- **What was built:** Manifest V3 Chromium extension (`extension/`) reporting hostnames and non-incognito tab counts only, with `work`/`private`/`other` classification, 60s `chrome.alarms` flush, `chrome.storage.session` accumulator, and pairing/marking popup; loopback `browser_bridge.py` with `chrome-extension://` Origin check, bearer pairing secret, rate limit, 64 KiB cap, tracking-disabled refusal, denylist defence-in-depth, and 120s `SessionStitcher`; `scripts/package_extension.ps1` zip + SHA-256 packager; `docs/EXTENSION.md` manual install/update guide and cross-browser checklist; and unit tests for both extension and bridge.
+- **Key files:**
+  - `extension/lib/domain.js`, `extension/lib/policy.js`, `extension/lib/aggregate.js`: Pure JS hostname, policy, and aggregation logic
+  - `extension/manifest.json`, `extension/background.js`, `extension/popup.html`, `extension/popup.js`: MV3 service worker and popup UI
+  - `collector/oc_collector/sources/browser_bridge.py`: Loopback bridge server (`SessionStitcher`, `BrowserBridgeState`, `create_browser_bridge_server`)
+  - `scripts/package_extension.ps1`, `docs/EXTENSION.md`: Zip packaging with SHA-256 and manual install/cross-browser docs
+  - `extension/tests/extension.test.js`, `collector/tests/test_browser_bridge.py`: `node --test` and `pytest` suites
+- **Interfaces / Routes:** `GET /browser/policy`, `POST /browser/mark`, `POST /browser/events` on `127.0.0.1:18765` (requires `Origin: chrome-extension://*` and `Bearer <pairing_secret>`).
+- **New environment variables:** None
+- **Verification commands:** `cd extension && node --test`, `cd collector && pytest tests/test_browser_bridge.py`, `.\scripts\package_extension.ps1`
+- **Notes for next phase:** Ready for PH-16 (Desktop app foundation, Python Tkinter).
 
 ## PH-14 Summary
 - **Status:** Completed (pending user pytest verification)
