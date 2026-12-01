@@ -43,3 +43,22 @@ def verify_token_hash(token: str, expected_hash: str) -> bool:
     """Verify raw token against expected hash using constant-time comparison."""
     computed_hash = hash_token(token)
     return hmac.compare_digest(computed_hash, expected_hash)
+
+
+_ENROLLMENT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def generate_enrollment_code() -> tuple[str, str]:
+    """Generate a 12-char unambiguous enrollment code formatted as XXXX-XXXX-XXXX.
+
+    Returns: (formatted_code, code_hash)
+    """
+    chars = [secrets.choice(_ENROLLMENT_ALPHABET) for _ in range(12)]
+    formatted = f"{''.join(chars[0:4])}-{''.join(chars[4:8])}-{''.join(chars[8:12])}"
+    return formatted, hash_enrollment_code(formatted)
+
+
+def hash_enrollment_code(code: str) -> str:
+    """Normalize (strip hyphens/spaces, uppercase) and SHA-256 hash an enrollment code."""
+    normalized = code.replace("-", "").replace(" ", "").strip().upper()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()

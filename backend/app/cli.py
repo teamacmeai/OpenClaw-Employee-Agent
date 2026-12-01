@@ -199,7 +199,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--offset", type=int, default=0, help="Offset for pagination")
     p_list.set_defaults(func=list_tokens)
 
+    # create-admin
+    p_admin = subparsers.add_parser("create-admin", help="Create first admin and print a one-time user_only enrollment code")
+    p_admin.add_argument("--name", required=True, help="Admin name")
+    p_admin.add_argument("--email", required=True, help="Admin email")
+    p_admin.set_defaults(func=create_admin)
+
     return parser
+
+
+def create_admin(args: argparse.Namespace) -> None:
+    from app.services.enrollment_service import create_enrollment_code
+
+    with connection() as conn:
+        with conn.transaction():
+            emp_repo = EmployeeRepository(conn)
+            emp = emp_repo.get_by_external_ref(args.email)
+            if emp is None:
+                emp = emp_repo.create(
+                    id=uuid4(),
+                    external_ref=args.email,
+                    display_name=args.name,
+                    role_id="admin",
+                    access_role="admin",
+                )
+            elif emp["access_role"] != "admin":
+                emp = emp_repo.update_access_role(emp["id"], "admin")
+
+            created = create_enrollment_code(
+                conn=conn,
+                employee_id=emp["id"],
+                kind="user_only",
+                access_role="admin",
+                created_by=None,
+            )
+            print(f"Admin employee_id: {emp['id']}")
+            print(f"Enrollment code (shown once): {created['code']}")
+            print(f"Expires at: {created['expires_at']}")
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -53,11 +53,25 @@ class IngestService:
             self.container_resolver = ContainerResolver.from_file(candidate)
 
     def ingest(self, identity: DeviceIdentity, batch: IngestBatch) -> IngestResult:
+        from app.core.errors import AppException
+        from app.repositories.consent_repo import ConsentRepository
+        from app.repositories.workstation_repo import WorkstationRepository
+
+        if not ConsentRepository(self.conn).has_active_consent(
+            identity.employee_id, "activity_capture"
+        ):
+            raise AppException(
+                status_code=403,
+                code="consent_required",
+                message="Active activity_capture consent is required",
+            )
+
         # Check if already ingested as duplicate
         existing = self.repo.get_batch_by_workstation_and_batch_id(
             identity.workstation_id, batch.batch_id
         )
         if existing:
+            WorkstationRepository(self.conn).update_last_batch_at(identity.workstation_id)
             return IngestResult(
                 batch_id=batch.batch_id,
                 accepted=existing["event_count"],
@@ -125,6 +139,8 @@ class IngestService:
             events=valid_canonical_events,
             received_at=None,
         )
+
+        WorkstationRepository(self.conn).update_last_batch_at(identity.workstation_id)
 
         return IngestResult(
             batch_id=batch.batch_id,

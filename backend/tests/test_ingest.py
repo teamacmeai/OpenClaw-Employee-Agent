@@ -39,6 +39,9 @@ def test_identity(db_conn):
     raw_token, prefix, token_hash = generate_device_token()
     tok_repo.create(id=uuid4(), workstation_id=ws_id, prefix=prefix, token_hash=token_hash)
 
+    from app.repositories.consent_repo import ConsentRepository
+    ConsentRepository(db_conn).grant(emp_id, "activity_capture", "1.0")
+
     return {
         "employee_id": emp_id,
         "workstation_id": ws_id,

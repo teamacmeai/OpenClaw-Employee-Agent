@@ -1,10 +1,27 @@
 # Progress
 
-Alembic Head: 0006_access
+Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-12: Reporting API, RBAC and audit (Completed, pending user verification)
+PH-13: Enrollment, org policy and device management (Completed, pending user verification)
+
+## PH-13 Summary
+- **Status:** Completed (pending user pytest verification)
+- **What was built:** Migration `0007_enrollment_policy` (`enrollment_codes`, `org_policy`, `consents`, `workstations` metadata); repositories `EnrollmentRepository`, `PolicyRepository`, `ConsentRepository`, and `WorkstationRepository` updates; `policy_service` and `enrollment_service` with single-use `XXXX-XXXX-XXXX` codes, lockout, notice version check, and versioned org policy (`browser_tracking_enabled` default `false`); surgical `activity_capture` consent gate in `IngestService`; routes `POST /v1/enroll`, `GET /v1/notice`, `GET /v1/device/policy` (`If-None-Match`), `POST /v1/device/status`, `/v1/admin/*` (employees, enrollment-codes, policy, computers, revoke, ingest-health), `/v1/me/*` (computers, revoke, consents); CLI `create-admin`; tests in `backend/tests/test_enrollment_policy.py`.
+- **Key files:**
+  - `backend/migrations/versions/0007_enrollment_policy.py`: Enrollment, policy, consents, workstation metadata migration
+  - `backend/app/repositories/enrollment_repo.py`, `policy_repo.py`, `consent_repo.py`, `workstation_repo.py`: Data access
+  - `backend/app/services/enrollment_service.py`, `policy_service.py`, `ingest_service.py`: Enrollment, policy, consent gate
+  - `backend/app/api/routes/enrollment.py`, `admin_management.py`, `me_management.py`, `device.py`: API routes
+  - `backend/app/schemas/enrollment_policy.py`: Pydantic request/response models
+  - `backend/app/cli.py`: `create-admin` CLI command
+  - `config/privacy_notice.md`: Default privacy notice file
+  - `backend/tests/test_enrollment_policy.py`: PH-13 test suite
+- **Interfaces / Routes / Tables:** Tables: `enrollment_codes`, `org_policy`, `consents`, `workstations` (extended); Policy fields: `work_domains`, `denied_domains`, `denied_apps`, `browser_tracking_enabled`, `working_hours`, `notice_version`; Routes: `/v1/enroll`, `/v1/notice`, `/v1/device/policy`, `/v1/device/status`, `/v1/admin/{policy,employees,enrollment-codes,computers,ingest-health}`, `/v1/me/{computers,consents}`.
+- **New environment variables:** `NOTICE_FILE` (default `config/privacy_notice.md`), `USER_TOKEN_TTL_DAYS` (default `30`), `ENROLLMENT_CODE_TTL_HOURS` (default `24`), `ENROLLMENT_MAX_FAILED_ATTEMPTS` (default `5`), `ENROLL_RATE_LIMIT_PER_MINUTE` (default `10`).
+- **Verification commands:** `alembic -c backend/alembic.ini upgrade head`, `pytest backend/tests/test_enrollment_policy.py`
+- **Notes for next phase:** Ready for PH-14 (Collector control API, local policy and secure token storage).
 
 ## PH-12 Summary
 - **Status:** Completed
@@ -74,26 +91,6 @@ PH-12: Reporting API, RBAC and audit (Completed, pending user verification)
 ## PH-01 Summary
 - **Status:** Completed
 - **What was built:** App skeleton, request-ID logging, error format, `/health`, `/health/db`.
-
-## Done
-- Repo guardrails: .gitignore, .graphifyignore, AGENTS.md
-- Backend tooling files: requirements.txt, pyproject.toml
-- Backend skeleton: config, DB pool, /health endpoint and test
-- Evaluation contract v1.0: contracts/, Pydantic models, fixtures/sample_payloads.json, contract tests
-- PH-01: Package layout, core logging/middleware/errors, /health/db, and test harness
-- PH-02: Alembic setup, 0001_identity migration, psycopg repositories, and tests
-- PH-03: Device authentication, rate limiting, admin CLI, and whoami endpoint
-- PH-04: Canonical events, source adapter protocol and registry, generic & example adapters, redaction, container resolution, and 3-source fixture batches
-- PH-05: Ingest API, event storage, duplicate rejection, and simulator script
-- PH-06: Processing windows, day facts service, day_facts v1.0 contract, log_to_events converter, and truth tests
-- PH-07: Collector core, delivery and replay
-- PH-08: Collector sources: files and git
-- PH-09: Collector sources: session, idle, apps, terminal (Windows first)
-- PH-10: Ollama client, narrative guard and eval harness
-- PH-11: Daily reports and scheduler
-
-## Next
-- PH-12: Reporting API, RBAC and audit
 
 ## Decisions
 - (record decisions D1-D6 here)

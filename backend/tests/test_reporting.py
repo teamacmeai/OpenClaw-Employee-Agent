@@ -226,7 +226,10 @@ def test_end_to_end_report_generation_and_validation(db_conn: Connection, seed: 
 # 3. LLM failure degrades to complete facts-only report
 # --------------------------------------------------------------------------
 @pytest.mark.db
-def test_llm_failure_degrades_to_facts_only(db_conn: Connection) -> None:
+def test_llm_failure_degrades_to_facts_only(db_conn: Connection, monkeypatch) -> None:
+    from app.config import get_settings
+    monkeypatch.setenv("NARRATIVE_ENABLED", "true")
+    get_settings.cache_clear()
     class FailingLLMClient(LLMClient):
         def generate(self, prompt: str, system: Optional[str] = None):
             raise RuntimeError("Ollama connection refused")
@@ -265,6 +268,9 @@ def test_llm_failure_degrades_to_facts_only(db_conn: Connection) -> None:
         batch_id="batch-fail-test",
         events=canonical_events,
     )
+
+    from app.repositories.consent_repo import ConsentRepository
+    ConsentRepository(db_conn).grant(emp_id, "activity_capture", "1.0")
 
     settings = Settings(narrative_enabled=True)
     service = ReportService(db_conn, client=FailingLLMClient(), settings=settings)

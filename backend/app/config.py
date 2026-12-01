@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     eod_timezone: str = "Asia/Dhaka"
     daily_llm_cap_per_employee: int = 5
 
+    # Enrollment, notice, and token settings
+    notice_file: str = "config/privacy_notice.md"
+    user_token_ttl_days: int = 30
+    enrollment_code_ttl_hours: int = 24
+    enrollment_max_failed_attempts: int = 5
+    enroll_rate_limit_per_minute: int = 10
+
 
 @lru_cache
 def get_settings() -> Settings:
