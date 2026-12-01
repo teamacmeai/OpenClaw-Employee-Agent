@@ -4,7 +4,22 @@ Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-13: Enrollment, org policy and device management (Completed, pending user verification)
+PH-14: Collector control API, local policy and secure token storage (Completed, pending user verification)
+
+## PH-14 Summary
+- **Status:** Completed (pending user pytest verification)
+- **What was built:** Loopback-only `ThreadingHTTPServer` control API on `127.0.0.1` (`control.json` port, per-user `control.secret` bearer auth, `Origin`/`Host` checks, 1 MiB body cap, rate limiting); Windows DPAPI token storage (`CryptProtectData`/`CryptUnprotectData` via `ctypes`) for `device_token` and `user_token`; `sent_log` SQLite table with 7-day/10k-row retention and `GET /events?state=pending|sent`; `PolicySyncer` (`If-None-Match`, offline cache, 401/403 revocation) and `merge_policy` (org denies & `browser_tracking_enabled` locked); `validate_allowlisted_root`; pairing code endpoint; diagnostics zip export; and `test_control_api.py`.
+- **Key files:**
+  - `collector/oc_collector/config.py`: Added `collector_version`, `local_app_data_dir`, `control_port`, `private_folders`, `private_apps`, `private_domains`
+  - `collector/oc_collector/security_storage.py`: DPAPI token storage, restricted-ACL `control.secret`, `control.json`, `pairing.secret`
+  - `collector/oc_collector/spool.py`: `sent_log` table, retention pruning, and `query_events`
+  - `collector/oc_collector/policy.py`: `validate_allowlisted_root`, `merge_policy`, `PolicySyncer`
+  - `collector/oc_collector/control/server.py`: Loopback control server and all PH-14 routes
+  - `collector/tests/test_control_api.py`: Security, settings, policy merge, revocation, sent_log, DPAPI, and log-redaction tests
+- **Interfaces / Routes:** `GET /status`, `POST /enroll`, `GET /server-session`, `POST /pause`, `POST /resume`, `POST /flush`, `GET/PUT /settings`, `GET /events`, `GET /processes`, `POST /diagnostics/export`, `POST /browser/pairing-code`.
+- **New environment variables:** `COLLECTOR_COLLECTOR_VERSION`, `COLLECTOR_LOCAL_APP_DATA_DIR`, `COLLECTOR_CONTROL_PORT`
+- **Verification commands:** `cd collector && pytest tests/test_control_api.py`
+- **Notes for next phase:** Ready for PH-15 (Browser extension and collector browser bridge).
 
 ## PH-13 Summary
 - **Status:** Completed (pending user pytest verification)

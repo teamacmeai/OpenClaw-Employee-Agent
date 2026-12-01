@@ -21,6 +21,9 @@ class CollectorConfig(BaseSettings):
 
     backend_url: str = Field(default="http://localhost:8000")
     device_token: str = Field(default="")
+    collector_version: str = Field(default="0.1.0")
+    local_app_data_dir: Optional[str] = Field(default=None)
+    control_port: int = Field(default=0, ge=0, le=65535)
     batch_interval_seconds: int = Field(default=300, ge=1)
     spool_db_path: str = Field(default="spool.db")
     spool_size_cap: int = Field(default=50000, ge=100)  # Max stored un-acked events
@@ -46,6 +49,9 @@ class CollectorConfig(BaseSettings):
         }
     )
     ignored_apps: List[str] = Field(default_factory=list)
+    private_folders: List[str] = Field(default_factory=list)
+    private_apps: List[str] = Field(default_factory=list)
+    private_domains: List[str] = Field(default_factory=list)
     working_hours: Optional[str] = Field(default=None)  # e.g. "08:00-19:00" or "08:00-19:00:mon,tue,wed,thu,fri"
     terminal_hook_spool_path: Optional[str] = Field(default="terminal_spool.jsonl")
     idle_threshold_seconds: int = Field(default=300, ge=1)

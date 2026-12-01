@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import json
 import sqlite3
 import threading
@@ -11,9 +12,17 @@ from oc_collector.models import RawEvent
 class SpoolStorage:
     """SQLite-backed event and batch spool with size-cap oldest-first eviction."""
 
-    def __init__(self, db_path: Path | str, size_cap: int = 50000) -> None:
+    def __init__(
+        self,
+        db_path: Path | str,
+        size_cap: int = 50000,
+        sent_log_retention_days: int = 7,
+        sent_log_cap: int = 10000,
+    ) -> None:
         self.db_path = str(db_path)
         self.size_cap = max(1, size_cap)
+        self.sent_log_retention_days = max(1, sent_log_retention_days)
+        self.sent_log_cap = max(1, sent_log_cap)
         self._lock = threading.Lock()
         self._init_db()
 
@@ -74,6 +83,26 @@ class SpoolStorage:
                     idle_seconds REAL NOT NULL DEFAULT 0.0,
                     status TEXT NOT NULL DEFAULT 'open' -- 'open', 'closed'
                 );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sent_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT,
+                    source_type TEXT NOT NULL,
+                    source_name TEXT NOT NULL,
+                    event_kind TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL,
+                    subject TEXT,
+                    container TEXT,
+                    sent_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_sent_log_sent_at ON sent_log(sent_at);
                 """
             )
             conn.commit()
@@ -305,11 +334,125 @@ class SpoolStorage:
             return raw_events
 
     def mark_batch_sent(self, batch_id: str) -> None:
-        """Mark batch as sent and prune its events from the spool."""
+        """Mark batch as sent, record events in sent_log, and prune them from the spool."""
+        now_iso = datetime.now(timezone.utc).isoformat()
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=self.sent_log_retention_days)).isoformat()
         with self._lock, self._get_connection() as conn:
+            rows = conn.execute(
+                "SELECT event_id, source_type, source_name, payload FROM events WHERE batch_id = ?;",
+                (batch_id,),
+            ).fetchall()
+            for ev_id, st, sn, payload_str in rows:
+                payload = json.loads(payload_str)
+                conn.execute(
+                    """
+                    INSERT INTO sent_log (
+                        event_id, source_type, source_name, event_kind, occurred_at, subject, container, sent_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        ev_id or payload.get("event_id"),
+                        st,
+                        sn,
+                        payload.get("event_kind", ""),
+                        payload.get("occurred_at", now_iso),
+                        payload.get("subject"),
+                        payload.get("container"),
+                        now_iso,
+                    ),
+                )
             conn.execute("UPDATE batches SET status = 'sent' WHERE batch_id = ?;", (batch_id,))
             conn.execute("DELETE FROM events WHERE batch_id = ?;", (batch_id,))
+            conn.execute("DELETE FROM sent_log WHERE sent_at < ?;", (cutoff_iso,))
+            conn.execute(
+                """
+                DELETE FROM sent_log
+                WHERE id NOT IN (
+                    SELECT id FROM sent_log ORDER BY id DESC LIMIT ?
+                );
+                """,
+                (self.sent_log_cap,),
+            )
             conn.commit()
+
+    def count_sent_log(self) -> int:
+        with self._lock, self._get_connection() as conn:
+            row = conn.execute("SELECT COUNT(*) FROM sent_log;").fetchone()
+            return int(row[0]) if row else 0
+
+    def query_events(
+        self,
+        state: str = "pending",
+        kind: Optional[str] = None,
+        limit: int = 50,
+        cursor: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Query pending or sent events with optional event_kind filter and keyset cursor."""
+        limit = max(1, min(limit, 200))
+        with self._lock, self._get_connection() as conn:
+            items: List[Dict[str, Any]] = []
+            if state == "sent":
+                sql = "SELECT id, event_id, source_type, source_name, event_kind, occurred_at, subject, container, sent_at FROM sent_log WHERE 1=1"
+                params: List[Any] = []
+                if kind:
+                    sql += " AND event_kind = ?"
+                    params.append(kind)
+                if cursor is not None:
+                    sql += " AND id < ?"
+                    params.append(cursor)
+                sql += " ORDER BY id DESC LIMIT ?;"
+                params.append(limit + 1)
+                rows = conn.execute(sql, params).fetchall()
+                has_more = len(rows) > limit
+                for r in rows[:limit]:
+                    items.append(
+                        {
+                            "id": r[0],
+                            "event_id": r[1],
+                            "source_type": r[2],
+                            "source_name": r[3],
+                            "event_kind": r[4],
+                            "occurred_at": r[5],
+                            "subject": r[6],
+                            "container": r[7],
+                            "sent_at": r[8],
+                            "state": "sent",
+                        }
+                    )
+            else:
+                sql = "SELECT id, event_id, source_type, source_name, payload, created_at FROM events WHERE 1=1"
+                params = []
+                if cursor is not None:
+                    sql += " AND id < ?"
+                    params.append(cursor)
+                sql += " ORDER BY id DESC;"
+                rows = conn.execute(sql, params).fetchall()
+                for r in rows:
+                    payload = json.loads(r[4])
+                    ev_kind = payload.get("event_kind", "")
+                    if kind and ev_kind != kind:
+                        continue
+                    items.append(
+                        {
+                            "id": r[0],
+                            "event_id": r[1] or payload.get("event_id"),
+                            "source_type": r[2],
+                            "source_name": r[3],
+                            "event_kind": ev_kind,
+                            "occurred_at": payload.get("occurred_at"),
+                            "subject": payload.get("subject"),
+                            "container": payload.get("container"),
+                            "created_at": r[5],
+                            "state": "pending",
+                        }
+                    )
+                    if len(items) > limit:
+                        break
+                has_more = len(items) > limit
+                items = items[:limit]
+
+            next_cursor = items[-1]["id"] if (has_more and items) else None
+            return {"events": items, "next_cursor": next_cursor}
 
     def record_batch_retry(self, batch_id: str) -> None:
         with self._lock, self._get_connection() as conn:
