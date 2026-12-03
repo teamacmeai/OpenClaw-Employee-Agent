@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from oc_desktop.api.local import CollectorStatus, LocalControlClient
+from oc_desktop.api.server import ServerClient, fetch_notice
 from oc_desktop.config import DesktopConfig
 from oc_desktop.tray import TrayController
 from oc_desktop.ui.shell import MainShell
-from oc_desktop.viewmodels.shell_vm import ShellViewModel
+from oc_desktop.viewmodels.shell_vm import ScreenId, ShellViewModel
 
 logger = logging.getLogger("oc_desktop.app")
 
@@ -60,6 +61,9 @@ def drain_ui_queue(
             on_toggle_pause()
         elif event.kind == "quit" and on_quit is not None:
             on_quit()
+        elif event.kind == "ui_callback" and callable(event.payload):
+            event.payload()
+            changed = True
     return changed
 
 
@@ -79,10 +83,12 @@ class DesktopApp:
         self.root.geometry("760x480")
         self.root.protocol("WM_DELETE_WINDOW", self._hide_to_tray)
 
+        self.server_client = ServerClient(self.local_client.get_server_session)
         self.shell = MainShell(
             self.root,
             self.view_model,
             on_toggle_pause=self._request_toggle_pause,
+            callbacks=self._build_callbacks(),
         )
         self.shell.pack(fill=tk.BOTH, expand=True)
 
@@ -93,6 +99,152 @@ class DesktopApp:
             on_quit=lambda: self.ui_queue.put(UiEvent("quit")),
             is_paused_provider=lambda: self.view_model.status_vm.is_paused,
         )
+
+    def _run_bg(self, fn: Any) -> None:
+        threading.Thread(target=fn, daemon=True).start()
+
+    def _build_callbacks(self) -> dict[str, Any]:
+        def fetch_notice_cb(server_url: str) -> None:
+            def worker() -> None:
+                try:
+                    notice = fetch_notice(server_url)
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.ENROLLMENT]
+                        scr.vm.apply_notice(notice)
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def enroll_cb(server_url: str, code: str, notice_version: str) -> None:
+            def worker() -> None:
+                try:
+                    self.local_client.enroll(server_url, code, notice_version)
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.ENROLLMENT]
+                        scr.vm.enrolled = True
+                        scr.vm.error_message = None
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def pause_1h_cb() -> None:
+            self._run_bg(lambda: self.local_client.pause(seconds=3600))
+
+        def pause_tomorrow_cb() -> None:
+            self._run_bg(lambda: self.local_client.pause(seconds=86400))
+
+        def resume_cb() -> None:
+            self._run_bg(self.local_client.resume)
+
+        def export_diag_cb() -> None:
+            def worker() -> None:
+                try:
+                    path = self.local_client.export_diagnostics()
+                    self.ui_queue.put(UiEvent("ui_callback", lambda: self.shell._screens[ScreenId.STATUS].set_diagnostics_message(f"Saved: {path}")))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def refresh_activity_cb(state: str) -> None:
+            def worker() -> None:
+                try:
+                    items = self.local_client.get_events(state=state)
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.ACTIVITY]
+                        scr.vm.set_items(items)
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def save_privacy_cb(payload: dict[str, Any]) -> None:
+            self._run_bg(lambda: self.local_client.update_settings(payload))
+
+        def pairing_code_cb() -> None:
+            def worker() -> None:
+                try:
+                    res = self.local_client.get_browser_pairing_code()
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.PRIVACY]
+                        scr.vm.pairing_code = res.code
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def refresh_reports_cb() -> None:
+            def worker() -> None:
+                try:
+                    reports = self.server_client.get_reports()
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.REPORTS]
+                        scr.vm.set_reports(reports)
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def select_report_day_cb(day: str) -> None:
+            def worker() -> None:
+                try:
+                    detail = self.server_client.get_report(day)
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.REPORTS]
+                        scr.vm.select_report(detail.report_day, detail.markdown)
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def refresh_consent_cb() -> None:
+            def worker() -> None:
+                try:
+                    notice = self.server_client.get_notice()
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.CONSENT]
+                        scr.vm.apply_notice(notice)
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        def withdraw_consent_cb() -> None:
+            def worker() -> None:
+                try:
+                    self.server_client.withdraw_consent("activity_capture")
+                    def apply() -> None:
+                        scr = self.shell._screens[ScreenId.CONSENT]
+                        scr.vm.mark_withdrawn()
+                        scr.render()
+                    self.ui_queue.put(UiEvent("ui_callback", apply))
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
+        return {
+            "fetch_notice": fetch_notice_cb,
+            "enroll": enroll_cb,
+            "pause_1h": pause_1h_cb,
+            "pause_tomorrow": pause_tomorrow_cb,
+            "resume": resume_cb,
+            "export_diagnostics": export_diag_cb,
+            "refresh_activity": refresh_activity_cb,
+            "save_privacy": save_privacy_cb,
+            "generate_pairing_code": pairing_code_cb,
+            "refresh_reports": refresh_reports_cb,
+            "select_report_day": select_report_day_cb,
+            "refresh_consent": refresh_consent_cb,
+            "withdraw_consent": withdraw_consent_cb,
+        }
 
     def _hide_to_tray(self) -> None:
         self.root.withdraw()

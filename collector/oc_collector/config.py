@@ -19,7 +19,7 @@ class CollectorConfig(BaseSettings):
         extra="ignore",
     )
 
-    backend_url: str = Field(default="http://localhost:8000")
+    backend_url: str = Field(default="http://127.0.0.1:8000")
     device_token: str = Field(default="")
     collector_version: str = Field(default="0.1.0")
     local_app_data_dir: Optional[str] = Field(default=None)

@@ -6,16 +6,25 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Callable, Optional
 
+from oc_desktop.viewmodels.activity_vm import ActivityLogViewModel
+from oc_desktop.viewmodels.consent_vm import ConsentViewModel
+from oc_desktop.viewmodels.enrollment_vm import EnrollmentViewModel
+from oc_desktop.viewmodels.privacy_vm import PrivacyListsViewModel
+from oc_desktop.viewmodels.reports_vm import ReportsViewModel
 from oc_desktop.viewmodels.shell_vm import SCREEN_TITLES, ScreenId, ShellViewModel
+from oc_desktop.viewmodels.terminal_vm import TerminalCaptureViewModel
+from .screens.activity_screen import ActivityScreen
+from .screens.consent_screen import ConsentScreen
+from .screens.enrollment_screen import EnrollmentScreen
 from .screens.placeholder import PlaceholderScreen
+from .screens.privacy_screen import PrivacyScreen
+from .screens.reports_screen import ReportsScreen
+from .screens.status_screen import StatusScreen
+from .screens.terminal_screen import TerminalScreen
 from .widgets import ErrorBanner, StatusBar
 
 _PLACEHOLDER_DESCRIPTIONS: dict[ScreenId, str] = {
-    ScreenId.STATUS: "Live collector connection status and quick controls (PH-17).",
-    ScreenId.ENROLLMENT: "Enter an enrollment code and review the privacy notice (PH-17).",
-    ScreenId.PRIVACY: "Manage local private folders, apps, and websites (PH-17).",
-    ScreenId.ACTIVITY: "Inspect pending and sent activity metadata (PH-17).",
-    ScreenId.SETTINGS: "Desktop and collector preferences (PH-17).",
+    ScreenId.SETTINGS: "Desktop and collector preferences.",
 }
 
 
@@ -27,10 +36,12 @@ class MainShell(ttk.Frame):
         parent: tk.Misc,
         view_model: ShellViewModel,
         on_toggle_pause: Optional[Callable[[], None]] = None,
+        callbacks: Optional[dict[str, Callable[..., None]]] = None,
     ) -> None:
         super().__init__(parent)
         self.vm = view_model
         self._on_toggle_pause = on_toggle_pause
+        self._callbacks = callbacks or {}
         self._nav_buttons: dict[ScreenId, ttk.Button] = {}
         self._screens: dict[ScreenId, ttk.Frame] = {}
 
@@ -67,12 +78,59 @@ class MainShell(ttk.Frame):
         self._content_area = ttk.Frame(right_pane)
         self._content_area.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
+        cb = self._callbacks
         for screen_id in ScreenId:
-            frame = PlaceholderScreen(
-                self._content_area,
-                title=SCREEN_TITLES[screen_id],
-                description=_PLACEHOLDER_DESCRIPTIONS[screen_id],
-            )
+            if screen_id == ScreenId.STATUS:
+                frame: ttk.Frame = StatusScreen(
+                    self._content_area,
+                    on_pause_1h=cb.get("pause_1h"),
+                    on_pause_tomorrow=cb.get("pause_tomorrow"),
+                    on_resume=cb.get("resume"),
+                    on_export_diagnostics=cb.get("export_diagnostics"),
+                )
+            elif screen_id == ScreenId.ENROLLMENT:
+                frame = EnrollmentScreen(
+                    self._content_area,
+                    EnrollmentViewModel(),
+                    on_fetch_notice=cb.get("fetch_notice"),
+                    on_enroll=cb.get("enroll"),
+                )
+            elif screen_id == ScreenId.ACTIVITY:
+                frame = ActivityScreen(
+                    self._content_area,
+                    ActivityLogViewModel(),
+                    on_refresh=cb.get("refresh_activity"),
+                )
+            elif screen_id == ScreenId.PRIVACY:
+                frame = PrivacyScreen(
+                    self._content_area,
+                    PrivacyListsViewModel(),
+                    on_save=cb.get("save_privacy"),
+                    on_generate_pairing_code=cb.get("generate_pairing_code"),
+                    on_refresh_processes=cb.get("refresh_processes"),
+                )
+            elif screen_id == ScreenId.TERMINAL:
+                frame = TerminalScreen(self._content_area, TerminalCaptureViewModel.create_default())
+            elif screen_id == ScreenId.REPORTS:
+                frame = ReportsScreen(
+                    self._content_area,
+                    ReportsViewModel(),
+                    on_refresh=cb.get("refresh_reports"),
+                    on_select_day=cb.get("select_report_day"),
+                )
+            elif screen_id == ScreenId.CONSENT:
+                frame = ConsentScreen(
+                    self._content_area,
+                    ConsentViewModel(),
+                    on_refresh=cb.get("refresh_consent"),
+                    on_withdraw=cb.get("withdraw_consent"),
+                )
+            else:
+                frame = PlaceholderScreen(
+                    self._content_area,
+                    title=SCREEN_TITLES[screen_id],
+                    description=_PLACEHOLDER_DESCRIPTIONS.get(screen_id, ""),
+                )
             self._screens[screen_id] = frame
 
         self._status_bar = StatusBar(self)
@@ -92,6 +150,10 @@ class MainShell(ttk.Frame):
                 frame.pack(fill=tk.BOTH, expand=True)
             else:
                 frame.pack_forget()
+
+        status_screen = self._screens.get(ScreenId.STATUS)
+        if isinstance(status_screen, StatusScreen):
+            status_screen.render(self.vm.status_vm)
 
         if self.vm.banner_error:
             self._error_banner.show(self.vm.banner_error)

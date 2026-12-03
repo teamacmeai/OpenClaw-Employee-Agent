@@ -12,16 +12,22 @@ from .status_vm import StatusViewModel
 class ScreenId(str, Enum):
     STATUS = "status"
     ENROLLMENT = "enrollment"
-    PRIVACY = "privacy"
     ACTIVITY = "activity"
+    PRIVACY = "privacy"
+    TERMINAL = "terminal"
+    REPORTS = "reports"
+    CONSENT = "consent"
     SETTINGS = "settings"
 
 
 SCREEN_TITLES: dict[ScreenId, str] = {
     ScreenId.STATUS: "Status",
     ScreenId.ENROLLMENT: "Enrollment",
-    ScreenId.PRIVACY: "Privacy Lists",
     ScreenId.ACTIVITY: "Activity Log",
+    ScreenId.PRIVACY: "Privacy Lists",
+    ScreenId.TERMINAL: "Terminal Capture",
+    ScreenId.REPORTS: "Reports",
+    ScreenId.CONSENT: "Consent",
     ScreenId.SETTINGS: "Settings",
 }
 

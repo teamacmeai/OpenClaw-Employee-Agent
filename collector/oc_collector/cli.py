@@ -15,7 +15,9 @@ from oc_collector.control.server import ControlServer, ControlState
 from oc_collector.security_storage import SecureTokenStore
 from oc_collector.models import RawEvent
 from oc_collector.platform import get_platform_probes
+from oc_collector.policy import merge_policy
 from oc_collector.sources.app_focus import AppFocusSource
+from oc_collector.sources.browser_bridge import BrowserBridgeState, create_browser_bridge_server
 from oc_collector.sources.base import Source
 from oc_collector.sources.files import FileWatcherSource
 from oc_collector.sources.git import GitCommitSource
@@ -108,6 +110,10 @@ def cmd_flush(args: argparse.Namespace, config: CollectorConfig) -> int:
         else (Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))) / "OpenClaw")
     )
     token_store = SecureTokenStore(app_data_dir)
+    if not config.device_token:
+        stored_device_token = token_store.load_token("device_token")
+        if stored_device_token:
+            config.device_token = stored_device_token
     control_state = ControlState(
         config=config,
         spool=spool,
@@ -192,6 +198,10 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
         else (Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))) / "OpenClaw")
     )
     token_store = SecureTokenStore(app_data_dir)
+    if not config.device_token:
+        stored_device_token = token_store.load_token("device_token")
+        if stored_device_token:
+            config.device_token = stored_device_token
     control_state = ControlState(
         config=config,
         spool=spool,
@@ -205,6 +215,27 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
     def emitter(event: RawEvent) -> None:
         if gate.is_capture_allowed():
             spool.append_event(event)
+
+    pairing_secret_file = app_data_dir / "pairing.secret"
+    pairing_secret = (
+        pairing_secret_file.read_text(encoding="utf-8").strip()
+        if pairing_secret_file.exists()
+        else ""
+    )
+    try:
+        control_state.policy_syncer.sync_once()
+    except Exception as exc:
+        logging.getLogger("oc_collector.cli").warning("Initial policy sync failed: %s", exc)
+    bridge_state = BrowserBridgeState(
+        pairing_secret=pairing_secret,
+        get_policy=lambda: merge_policy(
+            control_state.policy_syncer.org_policy.get("policy", control_state.policy_syncer.org_policy),
+            control_state.local_settings,
+        ),
+        on_events=lambda events: [emitter(ev) for ev in events],
+    )
+    bridge_server = create_browser_bridge_server(bridge_state, port=18765)
+    threading.Thread(target=bridge_server.serve_forever, daemon=True).start()
 
     sources: List[Source] = []
     session_src: Optional[SessionSource] = None
@@ -281,6 +312,8 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
         logger.info("Shutting down collector...")
     finally:
         stop_event.set()
+        bridge_server.shutdown()
+        bridge_server.server_close()
         control_server.stop()
         for s in sources:
             s.stop()

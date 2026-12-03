@@ -4,7 +4,21 @@ Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-16: Desktop app foundation (Python, Tkinter) (Completed)
+PH-17: Desktop app: employee screens (Completed)
+
+## PH-17 Summary
+- **Status:** Completed (pending user `pytest` verification)
+- **What was built:** Employee desktop screens and view-models: enrollment wizard (`GET /v1/notice` + `POST /enroll`), status screen with pause (1h, until tomorrow, resume) and diagnostics export, activity log (Pending/Sent tabs, kind/day filters, "this is exactly what is sent" & "what is never captured" panels), privacy lists (folder picker via `tkinter.filedialog`, ignored apps from running processes, private websites, org-locked entries disabled, browser pairing code copy), PowerShell terminal capture hook (snippet preview, `.ps1.bak` backup, begin/end markers, confirmation dialog), consent notice & withdrawal, and read-only Markdown report viewer.
+- **Key files:**
+  - `desktop/oc_desktop/api/local.py`, `server.py`: Added `enroll`, `get_settings`/`update_settings`, `get_events`, `get_processes`, `export_diagnostics`, `get_browser_pairing_code`, `fetch_notice`, `get_notice`, `withdraw_consent`, `get_reports`, `get_report`
+  - `desktop/oc_desktop/viewmodels/`: `shell_vm.py`, `enrollment_vm.py`, `activity_vm.py`, `privacy_vm.py`, `terminal_vm.py`, `reports_vm.py`, `consent_vm.py`
+  - `desktop/oc_desktop/ui/screens/`: `status_screen.py`, `enrollment_screen.py`, `activity_screen.py`, `privacy_screen.py`, `terminal_screen.py`, `reports_screen.py`, `consent_screen.py`
+  - `desktop/oc_desktop/ui/shell.py`: Wired all employee screens into `MainShell`
+  - `desktop/tests/test_ph17_employee_screens.py`: Unit tests for enrollment, activity filters, privacy lists & org locks, terminal hook backup/markers, Markdown parsing, and consent withdrawal
+- **Interfaces / Routes / Contracts:** Consumes collector `/enroll`, `/settings`, `/events`, `/processes`, `/diagnostics/export`, `/browser/pairing-code`, `/pause`, `/resume`; server `/v1/notice`, `/v1/me/consents`, `/v1/me/reports`, `/v1/me/reports/{day}`. No backend or contract changes.
+- **New environment variables:** None
+- **Verification commands:** `cd desktop && pytest`
+- **Notes for next phase:** Ready for PH-18 (Web portal foundation and web login).
 
 ## PH-16 Summary
 - **Status:** Completed (pending user `pytest` verification)
