@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -10,6 +11,8 @@ import httpx
 
 from oc_collector.config import CollectorConfig
 from oc_collector.consent import ConsentGate
+from oc_collector.control.server import ControlServer, ControlState
+from oc_collector.security_storage import SecureTokenStore
 from oc_collector.models import RawEvent
 from oc_collector.platform import get_platform_probes
 from oc_collector.sources.app_focus import AppFocusSource
@@ -98,6 +101,22 @@ def cmd_flush(args: argparse.Namespace, config: CollectorConfig) -> int:
         return 1
     spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
     uploader = BatchUploader(config, spool)
+
+    app_data_dir = (
+        Path(config.local_app_data_dir)
+        if config.local_app_data_dir
+        else (Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))) / "OpenClaw")
+    )
+    token_store = SecureTokenStore(app_data_dir)
+    control_state = ControlState(
+        config=config,
+        spool=spool,
+        consent=gate,
+        token_store=token_store,
+        uploader=uploader,
+    )
+    control_server = ControlServer(control_state, port=config.control_port)
+    control_server.start()
     print("Flushing spool to backend...")
     uploaded = uploader.flush_all(max_batches=args.max_batches)
     print(f"Successfully uploaded {uploaded} batches.")
@@ -166,6 +185,22 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
 
     spool = SpoolStorage(config.spool_db_path, config.spool_size_cap)
     uploader = BatchUploader(config, spool)
+
+    app_data_dir = (
+        Path(config.local_app_data_dir)
+        if config.local_app_data_dir
+        else (Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))) / "OpenClaw")
+    )
+    token_store = SecureTokenStore(app_data_dir)
+    control_state = ControlState(
+        config=config,
+        spool=spool,
+        consent=gate,
+        token_store=token_store,
+        uploader=uploader,
+    )
+    control_server = ControlServer(control_state, port=config.control_port)
+    control_server.start()
 
     def emitter(event: RawEvent) -> None:
         if gate.is_capture_allowed():
@@ -246,6 +281,7 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
         logger.info("Shutting down collector...")
     finally:
         stop_event.set()
+        control_server.stop()
         for s in sources:
             s.stop()
         if idle_src:

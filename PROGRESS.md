@@ -4,7 +4,23 @@ Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-15: Browser extension and collector browser bridge (Completed, pending user verification)
+PH-16: Desktop app foundation (Python, Tkinter) (Completed)
+
+## PH-16 Summary
+- **Status:** Completed (pending user `pytest` verification)
+- **What was built:** `desktop/` Python Tkinter app skeleton (`oc_desktop`): `LocalControlClient` (reads `control.json` and `control.secret`, polls `/status`, `/pause`, `/resume`, `/server-session`), `ServerClient` (uses `/server-session` without storing secrets), typed errors that never leak tokens, pure-Python `StatusViewModel` (6 states) and `ShellViewModel`, `MainShell` with sidebar navigation, status bar, error banner, loading state and placeholder screens, detached `pystray` tray (Open, Pause/Resume, Quit), `SingleInstanceGuard` (Windows named mutex + lock-file fallback), rotating file logger with secret redaction, and unit/smoke tests.
+- **Key files:**
+  - `desktop/pyproject.toml`, `desktop/requirements.txt`, `desktop/README.md`: Package metadata, pinned deps (`httpx`, `pystray`, `Pillow`, `pytest`), setup docs
+  - `desktop/oc_desktop/config.py`, `logging_setup.py`, `single_instance.py`: Config, redacted file logging, single-instance guard
+  - `desktop/oc_desktop/api/errors.py`, `local.py`, `server.py`: Typed errors, loopback control client, server client
+  - `desktop/oc_desktop/viewmodels/status_vm.py`, `shell_vm.py`: Pure-Python view-models
+  - `desktop/oc_desktop/ui/shell.py`, `widgets.py`, `screens/placeholder.py`: Tkinter shell, widgets, placeholder screens
+  - `desktop/oc_desktop/tray.py`, `app.py`, `__main__.py`: Detached tray, background polling + `queue.Queue` hand-over, entry point
+  - `desktop/tests/test_api_clients.py`, `test_viewmodels.py`, `test_queue_and_gui.py`: `MockTransport`, view-model, queue, and Tk smoke tests
+- **Interfaces / Routes / Contracts:** Consumes collector `GET /status`, `POST /pause`, `POST /resume`, `GET /server-session`. No backend or contract changes.
+- **New environment variables:** `OC_LOCAL_APP_DATA_DIR` (optional override for `%LOCALAPPDATA%\OpenClaw`)
+- **Verification commands:** `cd desktop && pip install -r requirements.txt && pytest`
+- **Notes for next phase:** Ready for PH-17 (Desktop app: employee screens).
 
 ## PH-15 Summary
 - **Status:** Completed (pending user `node --test` and `pytest` verification)

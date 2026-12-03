@@ -16,10 +16,9 @@
 - **Active Time**: 14656 s (4h 4m)
 - **Idle Time**: 2636 s (0h 43m)
 - **Chrome Peak Tabs**: 29 tabs on stackoverflow.com
-- **Chrome Longest Session**: 732 s on notion.so "Release checklist"
+- **Chrome Longest Session**: 732 s (notion.so "Release checklist")
 
 ## Issues Resolved & Status
 
 - **mobile-app**: commits 0; test failures fixed 0; test failures still open 0
 - **reporting-dashboard**: commits 0; test failures fixed 1; test failures still open 0
-- **docs-site**: commits 0; test failures fixed 0; test failures still open 0

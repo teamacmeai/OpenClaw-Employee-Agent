@@ -25,7 +25,7 @@
 - **Active Time**: 5 hours 39 minutes
 - **Idle Time**: 0 hours 58 minutes
 - **Chrome Peak Tabs**: 21 tabs
-- **Longest Chrome Session**: 662 seconds (11 minutes) on `jira.company.internal` "Sprint board"
+- **Chrome Longest Session**: 662 seconds (11 minutes) on `jira.company.internal` "Sprint board"
 
 ## Issues Resolved & Status
 

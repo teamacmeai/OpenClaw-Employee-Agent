@@ -20,6 +20,7 @@
   - **file src/hooks/invoiceBuilder.ts**: +113 / -49 (1 edit)
   - **commit 02f13bf on feat/invoiceBuilder: update pageLayout**
   - **commit 260940e on feat/paymentRouter: update invoiceBuilder**
+  - **fixed failure: npm run lint**
 
 - **auth-gateway**: net -6 lines (added 87, removed 93); commits 0; test failures fixed 0; test failures still open 0
   - **file src/services/formState.ts**: +87 / -93 (2 edits)
@@ -33,7 +34,7 @@
 
 ## Issues Resolved & Status
 
-- **search-api**: commits 2
-- **checkout-web**: commits 1
-- **infra-scripts**: commits 2
-- **auth-gateway**: commits 0
+- **search-api**: commits 2, test failures fixed 1, test failures still open 0
+- **checkout-web**: commits 1, test failures fixed 0, test failures still open 0
+- **infra-scripts**: commits 2, test failures fixed 1, test failures still open 0
+- **auth-gateway**: commits 0, test failures fixed 0, test failures still open 0

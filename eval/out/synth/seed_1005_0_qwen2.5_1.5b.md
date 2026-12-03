@@ -22,10 +22,10 @@
 
 ## Activity Summary
 
-- **Active Time**: 6h 8m
-- **Idle Time**: 0h 59m
-- **Chrome Peak Tabs**: 10
-- **Longest Chrome Session**: 15 minutes
+- **Active Time**: 6 hours 8 minutes
+- **Idle Time**: 0 hours 59 minutes
+- **Chrome Peak Tabs**: 19
+- **Longest Chrome Session**: 1918 seconds (2 hours 38 minutes)
 
 ## Issues Resolved & Status
 

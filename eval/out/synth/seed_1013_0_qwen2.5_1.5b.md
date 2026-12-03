@@ -1,20 +1,31 @@
 ## Projects & Code Changes
 
-- **docs-site**: +0 / -0
-- **mobile-app**: +0 / -0
-- **checkout-web**: +0 / -0
-- **billing-service**: +0 / -0
+### docs-site
+- +added: 0
+- -removed: 0
+
+### mobile-app
+- +added: 0
+- -removed: 0
+
+### checkout-web
+- +added: 0
+- -removed: 0
+
+### billing-service
+- +added: 0
+- -removed: 0
 
 ## Activity Summary
 
-- **Active Time**: 4815 s (1h 20m)
-- **Idle Time**: 4096 s (1h 8m)
-- **Chrome Peak Tabs**: 23 tabs
-- **Chrome Longest Session**: 354 s (jira.company.internal "Sprint board")
+- **Active Time:** 4815 seconds (1h 20m)
+- **Idle Time:** 4096 seconds (1h 8m)
+- **Chrome Peak Tabs:** 23 tabs
+- **Chrome Longest Session:** 354 seconds (Jira Sprint Board)
 
 ## Issues Resolved & Status
 
-- **docs-site**: 0 commits, 0 test failures fixed, 0 test failures still open
-- **mobile-app**: 0 commits, 0 test failures fixed, 0 test failures still open
-- **checkout-web**: 0 commits, 0 test failures fixed, 0 test failures still open
-- **billing-service**: 0 commits, 0 test failures fixed, 0 test failures still open
+- **Billing Service:** 0 commits, 0 test failures fixed, 0 test failures still open
+- **Checkout Web:** 0 commits, 0 test failures fixed, 0 test failures still open
+- **Mobile App:** 0 commits, 0 test failures fixed, 0 test failures still open
+- **Docs Site:** 0 commits, 0 test failures fixed, 0 test failures still open

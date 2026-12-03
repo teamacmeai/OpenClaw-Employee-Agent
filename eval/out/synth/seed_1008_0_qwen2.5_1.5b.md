@@ -11,10 +11,10 @@
 
 ## Activity Summary
 
-- **Active Time**: 13936 seconds (3h 52m)
-- **Idle Time**: 1318 seconds (0h 21m)
+- **Active Time**: 13936 s (3h 52m)
+- **Idle Time**: 1318 s (0h 21m)
 - **Chrome Peak Tabs**: 28 tabs on `grafana.company.internal`
-- **Longest Chrome Session**: 718 seconds (youtube.com "Conference talk recording")
+- **Longest Chrome Session**: 718 s (youtube.com "Conference talk recording")
 
 ## Issues Resolved & Status
 

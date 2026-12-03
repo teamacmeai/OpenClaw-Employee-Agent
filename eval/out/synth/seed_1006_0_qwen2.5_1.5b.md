@@ -15,7 +15,7 @@
 - **Active Time**: 16562 s (4h 36m)
 - **Idle Time**: 3278 s (0h 54m)
 - **Chrome Peak Tabs**: 27 tabs on notion.so
-- **Longest Chrome Session**: 627 s (notion.so "Release checklist")
+- **Chrome Longest Session**: 627 s (notion.so "Release checklist")
 
 ## Issues Resolved & Status
 

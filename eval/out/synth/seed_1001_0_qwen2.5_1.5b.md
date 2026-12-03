@@ -7,10 +7,10 @@
 
 ## Activity Summary
 
-- **Active Time**: 1h 43m
-- **Idle Time**: 1h 37m
-- **Chrome Peak Tabs**: 27 tabs
-- **Chrome Longest Session**: 753 s (reddit.com "Architecture discussion")
+- **Active Time**: 6189 seconds (1h 43m)
+- **Idle Time**: 5865 seconds (1h 37m)
+- **Chrome Peak Tabs**: 27 tabs on `grafana.company.internal`
+- **Chrome Longest Session**: 753 seconds (12 minutes) on `reddit.com` "Architecture discussion"
 
 ## Issues Resolved & Status
 
