@@ -146,5 +146,5 @@ class ServerClient:
             return ReportDetail(report_day=day, markdown="")
         return ReportDetail(
             report_day=str(data.get("report_day") or data.get("day") or day),
-            markdown=str(data.get("markdown") or data.get("report_markdown") or ""),
+            markdown=str(data.get("report_md") or data.get("markdown") or data.get("report_markdown") or ""),
         )
