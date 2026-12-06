@@ -138,35 +138,25 @@ class ReportService:
         elif not self.settings.narrative_enabled:
             narrative_status = "disabled"
         else:
-            # Check daily LLM call cap per employee (e.g. max 5 runs per day)
-            runs_today = self.report_repo.count_llm_runs_today(employee_id, day_date)
-            max_daily_runs = getattr(self.settings, "daily_llm_cap_per_employee", 5)
-            if runs_today >= max_daily_runs:
-                logger.warning(
-                    "Employee %s hit daily LLM cap (%d/%d runs); falling back to facts-only",
-                    employee_id, runs_today, max_daily_runs
+            try:
+                res = self.narrative_service.generate(
+                    facts,
+                    employee_id=employee_id,
+                    day=day_date,
                 )
-                narrative_status = "disabled"
-            else:
-                try:
-                    res = self.narrative_service.generate(
-                        facts,
-                        employee_id=employee_id,
-                        day=day_date,
-                    )
-                    llm_run_id = res.llm_run_id
-                    if res.status == "ok":
-                        narrative_text = res.narrative
-                        narrative_status = "ok"
-                    elif res.status == "invalid":
-                        narrative_status = "skipped_invalid"
-                    elif res.status == "failed":
-                        narrative_status = "failed"
-                    else:
-                        narrative_status = "disabled"
-                except Exception as e:
-                    logger.error("Error generating narrative for employee %s: %s", employee_id, e)
+                llm_run_id = res.llm_run_id
+                if res.status == "ok":
+                    narrative_text = res.narrative
+                    narrative_status = "ok"
+                elif res.status == "invalid":
+                    narrative_status = "skipped_invalid"
+                elif res.status == "failed":
                     narrative_status = "failed"
+                else:
+                    narrative_status = "disabled"
+            except Exception as e:
+                logger.error("Error generating narrative for employee %s: %s", employee_id, e)
+                narrative_status = "failed"
 
         # 3. Render Markdown
         container_lbl = getattr(self.settings, "container_label", "project")

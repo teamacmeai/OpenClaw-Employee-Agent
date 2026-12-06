@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -13,6 +14,16 @@ from typing import Any, Callable
 
 MAX_BODY_BYTES = 64 * 1024
 SESSION_GAP_SECONDS = 120
+
+logger = logging.getLogger(__name__)
+
+
+def _origin_scheme(origin: str | None) -> str:
+    if not origin:
+        return "absent"
+    if "://" in origin:
+        return origin.split("://", 1)[0].lower()
+    return "invalid"
 
 
 def _normalize_domain(domain: str) -> str:
@@ -119,8 +130,15 @@ class BrowserBridgeState:
     allowed_extension_ids: list[str] = field(default_factory=list)
     rate_limit_per_minute: int = 120
     stitcher: SessionStitcher = field(default_factory=SessionStitcher)
+    last_rejection_code: str | None = None
+    last_rejection_at: str | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _req_timestamps: list[float] = field(default_factory=list)
+
+    def record_rejection(self, code: str) -> None:
+        with self._lock:
+            self.last_rejection_code = code
+            self.last_rejection_at = datetime.now(timezone.utc).isoformat()
 
     def check_rate_limit(self, now: float) -> bool:
         with self._lock:
@@ -143,6 +161,8 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         return self.server.bridge_state  # type: ignore[attr-defined]
 
     def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        if status >= 400 and isinstance(payload.get("error"), str):
+            self.state.record_rejection(payload["error"])
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -150,8 +170,18 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _check_host(self) -> bool:
+        expected = f"127.0.0.1:{self.server.server_port}"
+        host = (self.headers.get("Host") or "").strip()
+        if host != expected:
+            self._send_json(403, {"error": "forbidden_host"})
+            return False
+        return True
+
     def _check_origin(self) -> bool:
-        origin = self.headers.get("Origin", "")
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
         if not origin.startswith("chrome-extension://"):
             self._send_json(403, {"error": "forbidden_origin"})
             return False
@@ -174,16 +204,18 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         return True
 
     def _check_common(self) -> dict[str, Any] | None:
-        if not self._check_origin():
+        if not self._check_host():
             return None
         if not self._check_auth():
+            return None
+        if not self._check_origin():
             return None
         if not self.state.check_rate_limit(time.monotonic()):
             self._send_json(429, {"error": "rate_limited"})
             return None
         policy = self.state.get_policy()
         if not policy.get("browser_tracking_enabled", False):
-            self._send_json(403, {"error": "browser_tracking_disabled"})
+            self._send_json(403, {"error": "tracking_disabled"})
             return None
         return policy
 
@@ -191,7 +223,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            self._send_json(400, {"error": "invalid_content_length"})
+            self._send_json(400, {"error": "payload_invalid"})
             return None
         if length < 0 or length > MAX_BODY_BYTES:
             self._send_json(413, {"error": "payload_too_large"})
@@ -200,14 +232,20 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         try:
             data = json.loads(raw.decode("utf-8"))
         except Exception:
-            self._send_json(400, {"error": "invalid_json"})
+            self._send_json(400, {"error": "payload_invalid"})
             return None
         if not isinstance(data, dict):
-            self._send_json(400, {"error": "expected_object"})
+            self._send_json(400, {"error": "payload_invalid"})
             return None
         return data
 
+    def _log_request(self, method: str) -> None:
+        route = self.path.split("?", 1)[0]
+        scheme = _origin_scheme(self.headers.get("Origin"))
+        logger.info("bridge request method=%s route=%s origin_scheme=%s", method, route, scheme)
+
     def do_GET(self) -> None:
+        self._log_request("GET")
         policy = self._check_common()
         if policy is None:
             return
@@ -222,6 +260,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
+        self._log_request("POST")
         policy = self._check_common()
         if policy is None:
             return
@@ -233,7 +272,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
             domain = _normalize_domain(str(body.get("domain", "")))
             mark = str(body.get("mark", "")).lower()
             if not domain or mark not in {"work", "private", "reset"}:
-                self._send_json(400, {"error": "invalid_mark"})
+                self._send_json(400, {"error": "payload_invalid"})
                 return
             if self.state.update_mark is not None:
                 updated = self.state.update_mark(domain, mark)
@@ -245,7 +284,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
         if self.path == "/browser/events":
             raw_domains = body.get("domains") or {}
             if not isinstance(raw_domains, dict):
-                self._send_json(400, {"error": "invalid_domains"})
+                self._send_json(400, {"error": "payload_invalid"})
                 return
             denied = list(policy.get("denied_domains", []))
             private = list(policy.get("private_domains", []))

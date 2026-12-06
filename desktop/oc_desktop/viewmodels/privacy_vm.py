@@ -24,6 +24,8 @@ class PrivacyListsViewModel:
     org_locked_domains: list[str] = field(default_factory=list)
     browser_tracking_enabled: bool = False
     browser_connected: bool = False
+    bridge_port: int = 18765
+    last_rejection_code: Optional[str] = None
     pairing_code: Optional[str] = None
 
     def apply_settings(self, settings: LocalSettings) -> None:
@@ -35,6 +37,11 @@ class PrivacyListsViewModel:
         self.org_locked_domains = list(settings.org_locked_domains)
         self.browser_tracking_enabled = settings.browser_tracking_enabled
         self.browser_connected = settings.browser_connected
+
+    def update_bridge_status(self, port: Optional[int], last_rejection_code: Optional[str]) -> None:
+        if port is not None:
+            self.bridge_port = port
+        self.last_rejection_code = last_rejection_code
 
     def add_watched_folder(self, path: str) -> bool:
         cleaned = path.strip()

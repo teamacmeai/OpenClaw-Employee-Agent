@@ -1,20 +1,30 @@
 import { extractHostname } from './lib/domain.js';
 import { classifyDomain } from './lib/policy.js';
 import { createAccumulator, recordTick, drainAccumulator } from './lib/aggregate.js';
+import { mapConnectionError } from './lib/connection.js';
 
 const DEFAULT_BRIDGE_PORT = 18765;
 const FLUSH_ALARM = 'oc_flush_60s';
 const SAMPLE_ALARM = 'oc_sample_15s';
 const IDLE_THRESHOLD_SECONDS = 60;
+const POLICY_RETRY_MS = 5 * 60 * 1000;
 
 async function getConfig() {
-  const data = await chrome.storage.local.get(['bridgePort', 'pairingSecret', 'paused', 'policy', 'lastStatus']);
+  const data = await chrome.storage.local.get([
+    'bridgePort',
+    'pairingSecret',
+    'paused',
+    'policy',
+    'lastStatus',
+    'lastBlockedUntil',
+  ]);
   return {
     bridgePort: data.bridgePort || DEFAULT_BRIDGE_PORT,
     pairingSecret: data.pairingSecret || '',
     paused: Boolean(data.paused),
     policy: data.policy || { work_domains: [], private_domains: [], denied_domains: [], browser_tracking_enabled: false },
     lastStatus: data.lastStatus || 'unpaired',
+    lastBlockedUntil: Number(data.lastBlockedUntil || 0),
   };
 }
 
@@ -65,23 +75,52 @@ async function sampleCurrentState() {
   await setAcc(acc);
 }
 
+async function updateBadge(blocked) {
+  if (!chrome.action?.setBadgeText) return;
+  await chrome.action.setBadgeText({ text: blocked ? '!' : '' });
+  if (blocked && chrome.action.setBadgeBackgroundColor) {
+    await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
+  }
+}
+
 async function fetchPolicy(cfg) {
-  if (!cfg.pairingSecret) return null;
+  if (!cfg.pairingSecret) {
+    const connection = mapConnectionError(401, 'unauthorized', false);
+    await updateBadge(true);
+    return { policy: null, connection };
+  }
   try {
     const resp = await fetch(`http://127.0.0.1:${cfg.bridgePort}/browser/policy`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${cfg.pairingSecret}` },
     });
     if (!resp.ok) {
-      await chrome.storage.local.set({ lastStatus: `error:${resp.status}` });
-      return null;
+      let errorCode = null;
+      try {
+        const errBody = await resp.json();
+        errorCode = typeof errBody?.error === 'string' ? errBody.error : null;
+      } catch {
+        errorCode = null;
+      }
+      const connection = mapConnectionError(resp.status, errorCode, false);
+      const shouldBackoff = errorCode === 'tracking_disabled' || resp.status === 401;
+      await chrome.storage.local.set({
+        lastStatus: connection.code,
+        lastBlockedUntil: shouldBackoff ? Date.now() + POLICY_RETRY_MS : 0,
+      });
+      await updateBadge(connection.blocked);
+      return { policy: null, connection };
     }
     const policy = await resp.json();
-    await chrome.storage.local.set({ policy, lastStatus: 'connected' });
-    return policy;
+    const connection = mapConnectionError(200, null, false);
+    await chrome.storage.local.set({ policy, lastStatus: 'connected', lastBlockedUntil: 0 });
+    await updateBadge(false);
+    return { policy, connection };
   } catch {
-    await chrome.storage.local.set({ lastStatus: 'offline' });
-    return null;
+    const connection = mapConnectionError(null, null, true);
+    await chrome.storage.local.set({ lastStatus: 'offline', lastBlockedUntil: 0 });
+    await updateBadge(true);
+    return { policy: null, connection };
   }
 }
 
@@ -90,9 +129,19 @@ async function flushToBridge() {
   const cfg = await getConfig();
   if (!cfg.pairingSecret) return;
 
+  if (cfg.lastBlockedUntil && Date.now() < cfg.lastBlockedUntil) {
+    await setAcc(createAccumulator(Date.now()));
+    return;
+  }
+
   await fetchPolicy(cfg);
   const updatedCfg = await getConfig();
-  if (updatedCfg.paused || !updatedCfg.policy.browser_tracking_enabled) {
+  if (
+    updatedCfg.paused ||
+    !updatedCfg.policy.browser_tracking_enabled ||
+    updatedCfg.lastStatus === 'tracking_disabled' ||
+    updatedCfg.lastStatus === 'unauthorized'
+  ) {
     await setAcc(createAccumulator(Date.now()));
     return;
   }
@@ -129,10 +178,12 @@ function ensureAlarms() {
 
 chrome.runtime.onInstalled.addListener(() => {
   ensureAlarms();
+  getConfig().then(fetchPolicy);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   ensureAlarms();
+  getConfig().then(fetchPolicy);
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -165,6 +216,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         classification,
         version: chrome.runtime.getManifest().version,
       });
+    } else if (msg.type === 'testConnection') {
+      const cfg = await getConfig();
+      const result = await fetchPolicy(cfg);
+      sendResponse(result.connection);
     } else if (msg.type === 'pair') {
       const port = Number(msg.bridgePort) || DEFAULT_BRIDGE_PORT;
       const secret = String(msg.pairingSecret || '').trim();

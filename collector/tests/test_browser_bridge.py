@@ -45,7 +45,7 @@ def test_origin_and_bearer_auth_enforced() -> None:
     server, base = _start_server(state)
     try:
         code, _ = _request(f"{base}/browser/policy", headers={"Authorization": "Bearer secret-123"})
-        assert code == 403
+        assert code == 200
 
         code, _ = _request(
             f"{base}/browser/policy",
@@ -78,7 +78,7 @@ def test_tracking_disabled_refuses_all_routes() -> None:
     try:
         code, data = _request(f"{base}/browser/policy", headers=headers)
         assert code == 403
-        assert data["error"] == "browser_tracking_disabled"
+        assert data["error"] == "tracking_disabled"
 
         code, _ = _request(f"{base}/browser/events", method="POST", headers=headers, body={"domains": {"github.com": 10}})
         assert code == 403
@@ -157,3 +157,64 @@ def test_session_stitcher_merges_within_120s_and_splits_after() -> None:
     rest = stitcher.flush_all()
     assert len(rest) == 1
     assert rest[0]["duration_seconds"] == 20
+
+
+def test_cr01_gate_order_and_log_redaction(caplog) -> None:
+    import logging
+
+    policy = {"browser_tracking_enabled": True, "work_domains": [], "private_domains": [], "denied_domains": []}
+    state = BrowserBridgeState(
+        pairing_secret="secret-123",
+        get_policy=lambda: policy,
+        allowed_extension_ids=["allowedid"],
+    )
+    server, base = _start_server(state)
+    try:
+        with caplog.at_level(logging.INFO, logger="oc_collector.sources.browser_bridge"):
+            # No secret on GET and POST -> 401
+            code, data = _request(f"{base}/browser/policy")
+            assert code == 401 and data["error"] == "unauthorized"
+            code, data = _request(f"{base}/browser/events", method="POST", body={"domains": {}})
+            assert code == 401 and data["error"] == "unauthorized"
+
+            # Wrong secret -> 401
+            code, data = _request(f"{base}/browser/policy", headers={"Authorization": "Bearer wrong"})
+            assert code == 401 and data["error"] == "unauthorized"
+
+            # Valid secret + http:// Origin -> 403 forbidden_origin
+            code, data = _request(
+                f"{base}/browser/policy",
+                headers={"Authorization": "Bearer secret-123", "Origin": "http://example.com"},
+            )
+            assert code == 403 and data["error"] == "forbidden_origin"
+
+            # Valid secret + wrong extension ID -> 403 extension_not_allowed
+            code, data = _request(
+                f"{base}/browser/policy",
+                headers={"Authorization": "Bearer secret-123", "Origin": "chrome-extension://otherid"},
+            )
+            assert code == 403 and data["error"] == "extension_not_allowed"
+
+            # Wrong Host -> 403 forbidden_host
+            code, data = _request(
+                f"{base}/browser/policy",
+                headers={"Authorization": "Bearer secret-123", "Host": "evil.example.com"},
+            )
+            assert code == 403 and data["error"] == "forbidden_host"
+
+            # Valid secret + no Origin -> 200
+            code, _ = _request(f"{base}/browser/policy", headers={"Authorization": "Bearer secret-123"})
+            assert code == 200
+
+            # Valid secret + allowed chrome-extension:// Origin -> 200
+            code, _ = _request(
+                f"{base}/browser/policy",
+                headers={"Authorization": "Bearer secret-123", "Origin": "chrome-extension://allowedid"},
+            )
+            assert code == 200
+
+        for rec in caplog.records:
+            assert "secret-123" not in rec.getMessage()
+    finally:
+        server.shutdown()
+        server.server_close()

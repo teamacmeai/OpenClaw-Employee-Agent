@@ -35,3 +35,33 @@ This extension reports **hostnames and non-incognito tab counts only** to the lo
 - [ ] **Google Chrome:** Loaded unpacked, paired, Work/Private/Reset buttons work, incognito tabs ignored.
 - [ ] **Microsoft Edge:** Loaded unpacked, paired, Work/Private/Reset buttons work, incognito tabs ignored.
 - [ ] **Brave:** Loaded unpacked, paired, Work/Private/Reset buttons work, incognito tabs ignored.
+
+
+## Bridge Gate, Error Codes & Development Policy (CR-01)
+
+The collector browser bridge listens on `127.0.0.1:<browser_bridge_port>` (default `18765`, configurable via `COLLECTOR_BROWSER_BRIDGE_PORT`).
+
+### Gate Order
+1. `Host` must be `127.0.0.1:<port>`, otherwise `403 forbidden_host`.
+2. `Authorization: Bearer <pairing_secret>` is required (constant-time comparison), otherwise `401 unauthorized`.
+3. If `Origin` is present, it must start with `chrome-extension://` (and match `allowed_extension_ids` if configured), otherwise `403 forbidden_origin` or `403 extension_not_allowed`.
+4. If `Origin` is absent (e.g. MV3 service worker `GET /browser/policy`), the request is allowed because the valid bearer secret is present.
+5. Rate limit (`429 rate_limited`) and org policy `browser_tracking_enabled` (`403 tracking_disabled`).
+
+### Error Codes
+| HTTP | `error` code | Meaning & Action |
+| --- | --- | --- |
+| 401 | `unauthorized` | Missing or wrong pairing secret. Re-pair the extension with the code from the desktop Privacy screen. |
+| 403 | `forbidden_origin` | Non-extension `Origin` header. Only the extension may call the bridge. |
+| 403 | `extension_not_allowed` | Extension ID is not in `allowed_extension_ids`. |
+| 403 | `forbidden_host` | `Host` header is not `127.0.0.1:<port>`. |
+| 403 | `tracking_disabled` | Org policy has `browser_tracking_enabled: false`. Enable it on the server. |
+| 429 | `rate_limited` | Too many requests; wait and retry. |
+| 400 | `payload_invalid` | Malformed JSON or invalid fields. |
+
+### Switching Browser Tracking On (Development)
+1. `GET /v1/admin/policy` with your admin bearer token to fetch the current policy.
+2. `PUT /v1/admin/policy` with the same policy object, changing only `"browser_tracking_enabled": true`.
+
+### EOD Report Integration
+Once `browser_activity` events are spooled, uploaded, and processed into `day_facts`, the backend EOD report (`backend/app/reporting/renderer.py`) automatically includes them in `## Activity Summary` (`Chrome peak` and `Longest Chrome session`) alongside system app-focus logs.

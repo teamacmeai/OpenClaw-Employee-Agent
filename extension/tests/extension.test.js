@@ -73,3 +73,43 @@ test('accumulator counts active focused non-idle time and drains cleanly', () =>
   assert.deepEqual(nextAcc.domains, {});
   assert.equal(nextAcc.otherSeconds, 0);
 });
+
+import { mapConnectionError } from '../lib/connection.js';
+
+test('mapConnectionError maps all bridge status and error codes', () => {
+  assert.deepEqual(mapConnectionError(200, null, false), {
+    message: 'Connected',
+    code: 'ok',
+    blocked: false,
+  });
+  assert.deepEqual(mapConnectionError(401, 'unauthorized', false), {
+    message: 'Not paired',
+    code: 'unauthorized',
+    blocked: true,
+  });
+  assert.deepEqual(mapConnectionError(403, 'tracking_disabled', false), {
+    message: 'Browser tracking is switched off by your organization',
+    code: 'tracking_disabled',
+    blocked: true,
+  });
+  assert.deepEqual(mapConnectionError(403, 'forbidden_origin', false), {
+    message: 'Blocked by the collector',
+    code: 'forbidden_origin',
+    blocked: true,
+  });
+  assert.deepEqual(mapConnectionError(403, 'extension_not_allowed', false), {
+    message: 'Blocked by the collector',
+    code: 'extension_not_allowed',
+    blocked: true,
+  });
+  assert.deepEqual(mapConnectionError(429, 'rate_limited', false), {
+    message: 'Too many requests',
+    code: 'rate_limited',
+    blocked: true,
+  });
+  assert.deepEqual(mapConnectionError(null, null, true), {
+    message: 'Collector not reachable',
+    code: 'network_error',
+    blocked: true,
+  });
+});

@@ -32,12 +32,26 @@ document.getElementById('pairBtn').addEventListener('click', async () => {
   const pairingSecret = document.getElementById('pairingCode').value;
   const bridgePort = document.getElementById('bridgePort').value;
   await chrome.runtime.sendMessage({ type: 'pair', pairingSecret, bridgePort });
+  await document.getElementById('testConnBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'testConnection' });
+  document.getElementById('testResult').textContent = res?.message || 'Unknown';
+  document.getElementById('testCode').textContent = res?.code && res.code !== 'ok' ? `Code: ${res.code}` : '';
   await refresh();
+});
+
+refresh();
 });
 
 document.getElementById('pauseBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ type: 'togglePause' });
+  await document.getElementById('testConnBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'testConnection' });
+  document.getElementById('testResult').textContent = res?.message || 'Unknown';
+  document.getElementById('testCode').textContent = res?.code && res.code !== 'ok' ? `Code: ${res.code}` : '';
   await refresh();
+});
+
+refresh();
 });
 
 for (const [id, mark] of [['markWorkBtn', 'work'], ['markPrivateBtn', 'private'], ['markResetBtn', 'reset']]) {
@@ -45,9 +59,23 @@ for (const [id, mark] of [['markWorkBtn', 'work'], ['markPrivateBtn', 'private']
     const domain = document.getElementById('currentDomain').textContent;
     if (domain) {
       await chrome.runtime.sendMessage({ type: 'markSite', domain, mark });
-      await refresh();
+      await document.getElementById('testConnBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'testConnection' });
+  document.getElementById('testResult').textContent = res?.message || 'Unknown';
+  document.getElementById('testCode').textContent = res?.code && res.code !== 'ok' ? `Code: ${res.code}` : '';
+  await refresh();
+});
+
+refresh();
     }
   });
 }
+
+document.getElementById('testConnBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'testConnection' });
+  document.getElementById('testResult').textContent = res?.message || 'Unknown';
+  document.getElementById('testCode').textContent = res?.code && res.code !== 'ok' ? `Code: ${res.code}` : '';
+  await refresh();
+});
 
 refresh();

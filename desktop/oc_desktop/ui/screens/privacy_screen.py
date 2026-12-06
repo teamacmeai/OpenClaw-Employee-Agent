@@ -109,6 +109,8 @@ class PrivacyScreen(ttk.Frame):
             text="New Pairing Code",
             command=lambda: self._on_generate_pairing_code and self._on_generate_pairing_code(),
         ).pack(side=tk.LEFT)
+        self._bridge_info_var = tk.StringVar(value="Port: 18765 | Last rejection: none")
+        ttk.Label(pair_frame, textvariable=self._bridge_info_var).pack(side=tk.LEFT, padx=(12, 0))
 
         self._status_var = tk.StringVar(value="")
         ttk.Label(self, textvariable=self._status_var).pack(anchor=tk.W, pady=(6, 0))
@@ -213,3 +215,5 @@ class PrivacyScreen(ttk.Frame):
 
         self._browser_state_var.set("Connected" if self.vm.browser_connected else "Disconnected")
         self._pairing_var.set(self.vm.pairing_code or "")
+        rej = self.vm.last_rejection_code or "none"
+        self._bridge_info_var.set(f"Port: {self.vm.bridge_port} | Last rejection: {rej}")

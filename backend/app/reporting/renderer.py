@@ -49,13 +49,17 @@ def render_report(
         lines.extend([f"Opened with no code changes: {', '.join(opened)}.", ""])
 
     # 2. Activity Summary
-    lines.extend([
-        "## Activity Summary",
-        f"- Active time: {facts.active_sec} s ({fmt_hm(facts.active_sec)})",
-        f"- Idle time: {facts.idle_sec} s ({fmt_hm(facts.idle_sec)})",
-    ])
+    lines.extend(["## Activity Summary"])
 
     if facts.chrome:
+        domain_totals: dict[str, int] = {}
+        for entry in facts.chrome:
+            dom = entry.domain or "other"
+            domain_totals[dom] = domain_totals.get(dom, 0) + (entry.duration or 0)
+        top_domains = sorted(domain_totals.items(), key=lambda kv: kv[1], reverse=True)[:5]
+        dom_strs = [f"{dom} ({fmt_hm(secs)})" for dom, secs in top_domains]
+        lines.append(f"- Top browser domains: {', '.join(dom_strs)}")
+
         peak_entry = max(facts.chrome, key=lambda c: (c.tabs or 0))
         longest_session = max(facts.chrome, key=lambda c: (c.duration or 0))
         pk_tabs = peak_entry.tabs or 0
@@ -65,6 +69,11 @@ def render_report(
         lg_dur = longest_session.duration or 0
         lines.append(f"- Chrome peak: {pk_tabs} tabs ({pk_dom}, {pk_dur} s)")
         lines.append(f"- Longest Chrome session: {lg_dom}, {lg_dur} s")
+
+    lines.extend([
+        f"- Active time: {facts.active_sec} s ({fmt_hm(facts.active_sec)})",
+        f"- Idle time: {facts.idle_sec} s ({fmt_hm(facts.idle_sec)})",
+    ])
 
     if facts.apps:
         top_apps = sorted(facts.apps, key=lambda a: a.seconds, reverse=True)[:5]

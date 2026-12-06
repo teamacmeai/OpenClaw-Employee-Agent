@@ -82,6 +82,7 @@ def cmd_status(args: argparse.Namespace, config: CollectorConfig) -> int:
     print(f"Unbatched Events:    {spool.count_unbatched_events()}")
     print(f"Pending Batches:     {spool.count_pending_batches()}")
     print(f"Total Spooled Evts:  {spool.count_total_events()}")
+    print(f"Browser Bridge Port: {config.browser_bridge_port}")
     return 0
 
 
@@ -226,16 +227,69 @@ def cmd_run(args: argparse.Namespace, config: CollectorConfig) -> int:
         control_state.policy_syncer.sync_once()
     except Exception as exc:
         logging.getLogger("oc_collector.cli").warning("Initial policy sync failed: %s", exc)
+    def _bridge_policy() -> dict:
+        org = control_state.policy_syncer.org_policy.get("policy", control_state.policy_syncer.org_policy)
+        work = list(dict.fromkeys([*(org.get("work_domains") or []), *(control_state.local_settings.get("work_domains") or [])]))
+        private = list(dict.fromkeys(control_state.local_settings.get("private_domains") or []))
+        denied = list(dict.fromkeys(org.get("denied_domains") or []))
+        return {
+            "browser_tracking_enabled": bool(org.get("browser_tracking_enabled", False)),
+            "work_domains": work,
+            "private_domains": private,
+            "denied_domains": denied,
+        }
+
+    def _update_browser_mark(domain: str, mark: str) -> dict:
+        with control_state.lock:
+            work = list(control_state.local_settings.get("work_domains", []))
+            private = list(control_state.local_settings.get("private_domains", []))
+            work = [d for d in work if d != domain]
+            private = [d for d in private if d != domain]
+            if mark == "work":
+                work.append(domain)
+            elif mark == "private":
+                private.append(domain)
+            control_state.local_settings["work_domains"] = work
+            control_state.local_settings["private_domains"] = private
+            control_state.settings_path.parent.mkdir(parents=True, exist_ok=True)
+            control_state.settings_path.write_text(
+                json.dumps(control_state.local_settings, indent=2), encoding="utf-8"
+            )
+            return _bridge_policy()
+
     bridge_state = BrowserBridgeState(
         pairing_secret=pairing_secret,
-        get_policy=lambda: merge_policy(
-            control_state.policy_syncer.org_policy.get("policy", control_state.policy_syncer.org_policy),
-            control_state.local_settings,
-        ),
-        on_events=lambda events: [emitter(ev) for ev in events],
+        get_policy=_bridge_policy,
+        update_mark=_update_browser_mark,
+        on_events=lambda events: [
+            emitter(
+                RawEvent(
+                    source_type="browser",
+                    source_name="extension",
+                    payload={
+                        "event_kind": "browser_activity",
+                        "occurred_at": ev.get("ts") or datetime.now(timezone.utc).isoformat(),
+                        "subject": ev.get("domain"),
+                        "container": None,
+                        "metrics": {
+                            "duration_sec": ev.get("duration_seconds", 0),
+                            "active_tabs": ev.get("open_tabs", 0),
+                        },
+                        "attributes": {"domain": ev.get("domain", "")},
+                    },
+                )
+            )
+            for ev in events
+        ],
     )
-    bridge_server = create_browser_bridge_server(bridge_state, port=18765)
-    threading.Thread(target=bridge_server.serve_forever, daemon=True).start()
+    control_state.browser_bridge_state = bridge_state
+    bridge_server = None
+    try:
+        bridge_server = create_browser_bridge_server(bridge_state, port=config.browser_bridge_port)
+        threading.Thread(target=bridge_server.serve_forever, daemon=True).start()
+    except OSError as exc:
+        logger.error("Browser bridge failed to bind port %d: %s", config.browser_bridge_port, exc)
+        control_state.browser_bridge_error = f"port_busy:{config.browser_bridge_port}"
 
     sources: List[Source] = []
     session_src: Optional[SessionSource] = None

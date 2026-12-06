@@ -4,7 +4,17 @@ Alembic Head: 0007_enrollment_policy
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-17: Desktop app: employee screens (Completed)
+PH-17: Desktop app: employee screens (Completed) + CR-01: Browser bridge fix (Completed)
+
+## CR-01 Summary
+- **Status:** Completed (`pytest tests/test_browser_bridge.py` 6 passed; `node --test` 4 passed)
+- **What changed:** Confirmed via bridge request logging that extension `GET /browser/policy` sends `origin_scheme=absent` (and no `OPTIONS` preflight). Replaced Origin-only gate with `Host` (`127.0.0.1:<port>`) -> `Authorization: Bearer <pairing_secret>` -> optional `Origin` (`chrome-extension://` + `allowed_extension_ids`) -> rate limit -> `browser_tracking_enabled`. Added `browser_bridge_port` (default `18765`), last rejection tracking in `/status` and `oc_collector status`, extension **Test connection** button + `!` badge + 5-min backoff on `tracking_disabled`/`unauthorized`, and desktop privacy screen display.
+- **Key files:** `collector/oc_collector/sources/browser_bridge.py`, `config.py`, `control/server.py`, `cli.py`, `extension/lib/connection.js`, `background.js`, `popup.html`, `popup.js`, `desktop/oc_desktop/viewmodels/privacy_vm.py`, `ui/screens/privacy_screen.py`, `docs/EXTENSION.md`, `collector/tests/test_browser_bridge.py`, `extension/tests/extension.test.js`.
+- **Error codes:** `unauthorized` (401), `forbidden_origin` (403), `extension_not_allowed` (403), `forbidden_host` (403), `tracking_disabled` (403), `rate_limited` (429), `payload_invalid` (400).
+- **Port setting:** `browser_bridge_port` (`COLLECTOR_BROWSER_BRIDGE_PORT`, default `18765`).
+- **Verification:** `cd collector && pytest tests/test_browser_bridge.py`, `cd extension && node --test`.
+- **Known gaps:** Manual verification of Test connection states, 3-site browsing check, and `http://localhost:9999` safety check pending user run.
+- **Note:** `backend/app/services/day_facts.py` and `backend/app/reporting/renderer.py` already consume `browser_activity` events into `Activity Summary` (`Chrome peak` and `Longest Chrome session`) once spooled events are uploaded and processed.
 
 ## PH-17 Summary
 - **Status:** Completed (pending user `pytest` verification)

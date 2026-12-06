@@ -24,6 +24,7 @@ class CollectorConfig(BaseSettings):
     collector_version: str = Field(default="0.1.0")
     local_app_data_dir: Optional[str] = Field(default=None)
     control_port: int = Field(default=0, ge=0, le=65535)
+    browser_bridge_port: int = Field(default=18765, ge=1, le=65535)
     batch_interval_seconds: int = Field(default=300, ge=1)
     spool_db_path: str = Field(default="spool.db")
     spool_size_cap: int = Field(default=50000, ge=100)  # Max stored un-acked events

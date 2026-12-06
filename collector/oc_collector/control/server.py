@@ -93,6 +93,8 @@ class ControlState:
         self.log_dir = log_dir or (token_store.app_data_dir / "logs")
         self.on_settings_reload = on_settings_reload
         self.process_lister = process_lister or _default_list_processes
+        self.browser_bridge_state: Optional[Any] = None
+        self.browser_bridge_error: Optional[str] = None
         self.enroll_client = enroll_client
 
         self.lock = threading.Lock()
@@ -285,6 +287,25 @@ class ControlServer:
                             "collector_version": st.config.collector_version,
                             "policy_version": st.policy_syncer.org_policy.get("version"),
                             "sources": st.source_states,
+                            "browser_bridge": {
+                                "port": st.config.browser_bridge_port,
+                                "tracking_enabled": bool(
+                                    st.policy_syncer.org_policy.get("policy", st.policy_syncer.org_policy).get(
+                                        "browser_tracking_enabled", False
+                                    )
+                                ),
+                                "last_rejection_code": (
+                                    st.browser_bridge_state.last_rejection_code
+                                    if st.browser_bridge_state is not None
+                                    else None
+                                ),
+                                "last_rejection_at": (
+                                    st.browser_bridge_state.last_rejection_at
+                                    if st.browser_bridge_state is not None
+                                    else None
+                                ),
+                                "error": st.browser_bridge_error,
+                            },
                         },
                     )
                     return
