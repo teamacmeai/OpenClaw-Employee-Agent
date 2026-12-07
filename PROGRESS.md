@@ -1,10 +1,27 @@
 # Progress
 
-Alembic Head: 0007_enrollment_policy
+Alembic Head: 0008_web_login
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-17: Desktop app: employee screens (Completed) + CR-01: Browser bridge fix (Completed)
+PH-18: Web portal foundation (React) and web login (Completed)
+
+## PH-18 Summary
+- **Status:** Completed (`web/`: `npm run lint`, `npm run test` 5 passed, `npm run build` passed; backend `pytest tests/test_web_login.py` launched)
+- **What was built:** Migration `0008_web_login` (`web_login_codes` table); `WebLoginRepository`, `web_login_service` (120s single-use hashed codes, IP lockout, also accepts `user_only` enrollment codes); routes `GET /v1/me`, `POST /v1/me/web-login-code`, `POST /v1/web/login`; SPA static serving from `WEB_DIST_DIR` with `/v1/*` JSON 404 and security headers (`CSP`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on `index.html`); React + TypeScript + Vite portal in `web/` with API client (401 sign-out, `X-Request-ID`), `sessionStorage`/`localStorage` auth, login page (`?code=` + `history.replaceState`), role-gated router/sidebar, error boundary, 404/loading/empty states, and safe `renderSafeMarkdown` (no `innerHTML`).
+- **Key files:**
+  - `backend/migrations/versions/0008_web_login.py`, `backend/app/repositories/web_login_repo.py`
+  - `backend/app/schemas/web_login.py`, `backend/app/services/web_login_service.py`, `backend/app/api/routes/web_login.py`
+  - `backend/app/api/portal.py`, `backend/app/main.py`, `backend/app/config.py`, `backend/app/api/router.py`
+  - `backend/tests/test_web_login.py`
+  - `web/package.json`, `web/tsconfig.json`, `web/vite.config.ts`, `web/eslint.config.js`, `web/index.html`, `web/README.md`
+  - `web/src/api/{types.ts,authStorage.ts,client.ts}`, `web/src/lib/markdown.ts`
+  - `web/src/{App.tsx,main.tsx,index.css}`, `web/src/components/{ErrorBoundary.tsx,Layout.tsx,States.tsx}`, `web/src/pages/{LoginPage.tsx,NotFoundPage.tsx,PlaceholderPage.tsx}`
+  - `web/src/test/{setup.ts,portal.test.tsx}`
+- **Interfaces / Routes / Tables:** Table `web_login_codes`; Routes `GET /v1/me`, `POST /v1/me/web-login-code`, `POST /v1/web/login`, SPA catch-all `GET /{full_path:path}` when `WEB_DIST_DIR` is set.
+- **New environment variables:** `WEB_DIST_DIR` (optional path to built `web/dist` directory)
+- **Verification commands:** `alembic -c backend/alembic.ini upgrade head`, `cd backend && pytest tests/test_web_login.py`, `cd web && npm install && npm run lint && npm run test && npm run build`
+- **Notes for next phase:** Ready for PH-19 (Web portal: reports and management console).
 
 ## CR-01 Summary
 - **Status:** Completed (`pytest tests/test_browser_bridge.py` 6 passed; `node --test` 4 passed)

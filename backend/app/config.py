@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     enrollment_max_failed_attempts: int = 5
     enroll_rate_limit_per_minute: int = 10
 
+    # Web portal
+    web_dist_dir: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -12,9 +12,9 @@ DEFAULT_ORG_POLICY: dict = {
     "work_domains": [],
     "denied_domains": [],
     "denied_apps": [],
-    "browser_tracking_enabled": False,
+    "browser_tracking_enabled": True,
     "working_hours": {
-        "days": ["mon", "tue", "wed", "thu", "fri"],
+        "days": ["mon", "tue", "wed", "thu", "sun"],
         "start": "09:00",
         "end": "18:00",
         "timezone": "Asia/Dhaka",

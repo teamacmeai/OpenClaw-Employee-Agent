@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.portal import mount_web_portal
 from app.api.router import api_router
 from app.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -24,3 +25,4 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.add_middleware(RequestIDMiddleware)
 register_exception_handlers(app)
 app.include_router(api_router)
+mount_web_portal(app, settings.web_dist_dir)

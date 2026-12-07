@@ -221,13 +221,20 @@ def render_report(f: Facts) -> str:
     opened = [p.name for p in f.projects.values() if not p.files]
     if opened:
         L += [f"Opened with no code changes: {', '.join(opened)}.", ""]
-    L += ["## Activity Summary",
-          f"- Active time: {f.active_sec} s ({fmt_hm(f.active_sec)})",
-          f"- Idle time: {f.idle_sec} s ({fmt_hm(f.idle_sec)})"]
+    L += ["## Activity Summary"]
     if f.chrome:
+        domain_totals: dict[str, int] = {}
+        for entry in f.chrome:
+            dom = entry.domain or "other"
+            domain_totals[dom] = domain_totals.get(dom, 0) + (entry.duration or 0)
+        top_domains = sorted(domain_totals.items(), key=lambda kv: kv[1], reverse=True)[:5]
+        dom_strs = [f"{dom} ({fmt_hm(secs)})" for dom, secs in top_domains]
+        L.append(f"- Top browser domains: {', '.join(dom_strs)}")
         pk, lg = f.peak, max(f.chrome, key=lambda c: c.duration)
         L += [f"- Chrome peak: {pk.tabs} tabs ({pk.domain}, {pk.duration} s)",
               f"- Longest Chrome session: {lg.domain}, {lg.duration} s"]
+    L += [f"- Active time: {f.active_sec} s ({fmt_hm(f.active_sec)})",
+          f"- Idle time: {f.idle_sec} s ({fmt_hm(f.idle_sec)})"]
     L += ["", "## Issues Resolved & Status"]
     for p in f.projects.values():
         c = _pl(len(p.commits), "commit")
