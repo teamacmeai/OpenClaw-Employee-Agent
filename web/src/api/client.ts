@@ -1,5 +1,22 @@
 import { clearStoredToken, getStoredToken } from "./authStorage";
-import type { MeResponse, WebLoginResponse } from "./types";
+import type {
+  AuditLogListResponse,
+  ComputerSummary,
+  ConsentItem,
+  CreateEmployeeRequest,
+  CreateEnrollmentCodeRequest,
+  EmployeeResponse,
+  EmployeeSummaryReportResponse,
+  EnrollmentCodeResponse,
+  IngestHealthResponse,
+  MeResponse,
+  OrgPolicyPayload,
+  OrgPolicyResponse,
+  ReportItem,
+  ReportListResponse,
+  TeamSummaryResponse,
+  WebLoginResponse,
+} from "./types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -89,4 +106,127 @@ export function postWebLogin(code: string): Promise<WebLoginResponse> {
     method: "POST",
     body: JSON.stringify({ code }),
   });
+}
+
+export function fetchMyReports(params?: {
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<ReportListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.from) qs.set("from", params.from);
+  if (params?.to) qs.set("to", params.to);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiFetch<ReportListResponse>(`/v1/me/reports${query ? `?${query}` : ""}`);
+}
+
+export function fetchMyReport(day: string): Promise<ReportItem> {
+  return apiFetch<ReportItem>(`/v1/me/reports/${encodeURIComponent(day)}`);
+}
+
+export function fetchMyComputers(): Promise<ComputerSummary[]> {
+  return apiFetch<ComputerSummary[]>("/v1/me/computers");
+}
+
+export function revokeMyComputer(computerId: string): Promise<ComputerSummary> {
+  return apiFetch<ComputerSummary>(
+    `/v1/me/computers/${encodeURIComponent(computerId)}/revoke`,
+    { method: "POST" },
+  );
+}
+
+export function fetchMyConsents(): Promise<ConsentItem[]> {
+  return apiFetch<ConsentItem[]>("/v1/me/consents");
+}
+
+export function withdrawMyConsent(
+  scope: "activity_capture" | "learning" | "documents" | "exit_interview",
+): Promise<ConsentItem> {
+  return apiFetch<ConsentItem>("/v1/me/consents", {
+    method: "POST",
+    body: JSON.stringify({ scope, action: "withdraw" }),
+  });
+}
+
+export function createEmployee(
+  payload: CreateEmployeeRequest,
+): Promise<EmployeeResponse> {
+  return apiFetch<EmployeeResponse>("/v1/admin/employees", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createEnrollmentCode(
+  payload: CreateEnrollmentCodeRequest,
+): Promise<EnrollmentCodeResponse> {
+  return apiFetch<EnrollmentCodeResponse>("/v1/admin/enrollment-codes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAdminComputers(): Promise<ComputerSummary[]> {
+  return apiFetch<ComputerSummary[]>("/v1/admin/computers");
+}
+
+export function revokeAdminComputer(computerId: string): Promise<ComputerSummary> {
+  return apiFetch<ComputerSummary>(
+    `/v1/admin/computers/${encodeURIComponent(computerId)}/revoke`,
+    { method: "POST" },
+  );
+}
+
+export function fetchOrgPolicy(): Promise<OrgPolicyResponse> {
+  return apiFetch<OrgPolicyResponse>("/v1/admin/policy");
+}
+
+export function updateOrgPolicy(
+  payload: OrgPolicyPayload,
+): Promise<OrgPolicyResponse> {
+  return apiFetch<OrgPolicyResponse>("/v1/admin/policy", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchTeamSummary(params?: {
+  date?: string;
+  container?: string;
+}): Promise<TeamSummaryResponse> {
+  const qs = new URLSearchParams();
+  if (params?.date) qs.set("date", params.date);
+  if (params?.container) qs.set("container", params.container);
+  const query = qs.toString();
+  return apiFetch<TeamSummaryResponse>(`/v1/team/summary${query ? `?${query}` : ""}`);
+}
+
+export function fetchEmployeeSummary(
+  employeeId: string,
+  day?: string,
+): Promise<EmployeeSummaryReportResponse> {
+  const qs = new URLSearchParams();
+  if (day) qs.set("day", day);
+  const query = qs.toString();
+  return apiFetch<EmployeeSummaryReportResponse>(
+    `/v1/team/employees/${encodeURIComponent(employeeId)}/report${query ? `?${query}` : ""}`,
+  );
+}
+
+export function fetchIngestHealth(): Promise<IngestHealthResponse> {
+  return apiFetch<IngestHealthResponse>("/v1/admin/ingest-health");
+}
+
+export function fetchAuditLog(params?: {
+  limit?: number;
+  offset?: number;
+}): Promise<AuditLogListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiFetch<AuditLogListResponse>(`/v1/admin/audit${query ? `?${query}` : ""}`);
 }

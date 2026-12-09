@@ -6,9 +6,16 @@ import type { AccessRole, MeResponse } from "./api/types";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { LoadingState } from "./components/States";
+import { AuditLogPage } from "./pages/AuditLogPage";
+import { ComputersPage } from "./pages/ComputersPage";
+import { EmployeesPage } from "./pages/EmployeesPage";
+import { IngestHealthPage } from "./pages/IngestHealthPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MyAccountPage } from "./pages/MyAccountPage";
+import { MyReportsPage } from "./pages/MyReportsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { OrgPolicyPage } from "./pages/OrgPolicyPage";
+import { TeamSummaryPage } from "./pages/TeamSummaryPage";
 
 function RequireRole({
   user,
@@ -92,43 +99,38 @@ export function App() {
     <ErrorBoundary>
       <Routes>
         <Route element={<Layout user={user} onSignOut={handleSignOut} />}>
-          <Route
-            path="/"
-            element={
-              <PlaceholderPage
-                title="My Reports"
-                description="Daily reports will appear here in PH-19."
-              />
-            }
-          />
-          <Route
-            path="/devices"
-            element={
-              <PlaceholderPage
-                title="My Devices"
-                description="Device management will appear here in PH-19."
-              />
-            }
-          />
+          <Route path="/" element={<MyReportsPage />} />
+          <Route path="/account" element={<MyAccountPage />} />
+          <Route path="/devices" element={<Navigate to="/account" replace />} />
           <Route
             path="/team"
             element={
               <RequireRole user={user} allowed={["manager", "admin"]}>
-                <PlaceholderPage
-                  title="Team Summary"
-                  description="Team reports will appear here in PH-19."
-                />
+                <TeamSummaryPage />
               </RequireRole>
             }
           />
           <Route
             path="/admin/employees"
             element={
-              <RequireRole user={user} allowed={["admin"]}>
-                <PlaceholderPage
-                  title="Employees"
-                  description="Employee management will appear here in PH-19."
-                />
+              <RequireRole user={user} allowed={["manager", "admin"]}>
+                <EmployeesPage currentRole={user.access_role} />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/computers"
+            element={
+              <RequireRole user={user} allowed={["manager", "admin"]}>
+                <ComputersPage currentRole={user.access_role} />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/ingest-health"
+            element={
+              <RequireRole user={user} allowed={["manager", "admin"]}>
+                <IngestHealthPage />
               </RequireRole>
             }
           />
@@ -136,10 +138,7 @@ export function App() {
             path="/admin/policy"
             element={
               <RequireRole user={user} allowed={["admin"]}>
-                <PlaceholderPage
-                  title="Org Policy"
-                  description="Org policy management will appear here in PH-19."
-                />
+                <OrgPolicyPage />
               </RequireRole>
             }
           />
@@ -147,10 +146,7 @@ export function App() {
             path="/admin/audit"
             element={
               <RequireRole user={user} allowed={["admin"]}>
-                <PlaceholderPage
-                  title="Audit Log"
-                  description="Audit log will appear here in PH-19."
-                />
+                <AuditLogPage />
               </RequireRole>
             }
           />

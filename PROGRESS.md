@@ -4,7 +4,21 @@ Alembic Head: 0008_web_login
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-PH-18: Web portal foundation (React) and web login (Completed)
+PH-19: Web portal: reports and management console (Pending user verification)
+
+## PH-19 Summary
+- **Status:** Implemented (tests not run per user instruction; awaiting user verification)
+- **What was built:** Added PH-19 web portal API types/client methods and 8 role-gated pages (`MyReportsPage` with safe Markdown renderer, `MyAccountPage` for computers & consents, `EmployeesPage` for creating employees & one-time enrollment codes, `ComputersPage` with status & admin revoke, `OrgPolicyPage` with validation & confirmation, `TeamSummaryPage` with aggregate-only team & employee summaries, `IngestHealthPage`, and `AuditLogPage`); added `ServerClient.create_web_login_code` and the **Open web portal** button in `desktop/oc_desktop/ui/shell.py`; added Vitest and pytest unit tests.
+- **Key files:**
+  - `web/src/api/{types.ts,client.ts}`: Added report, account, employee, enrollment, computer, policy, team summary, ingest health, and audit log types/client calls.
+  - `web/src/pages/{MyReportsPage,MyAccountPage,EmployeesPage,ComputersPage,OrgPolicyPage,TeamSummaryPage,IngestHealthPage,AuditLogPage}.tsx`: Implemented all PH-19 portal pages.
+  - `web/src/{App.tsx,components/Layout.tsx}`: Wired role-gated routes and sidebar navigation.
+  - `web/src/test/portal_pages.test.tsx`: Role-gating, one-time code display (no logging), and policy validation tests.
+  - `desktop/oc_desktop/{api/server.py,ui/shell.py}` & `desktop/tests/test_ph19_open_portal.py`: Added `create_web_login_code`, **Open web portal** button, and fake-API test.
+- **Interfaces / Routes / Tables:** Consumes existing `/v1/me/reports*`, `/v1/me/computers*`, `/v1/me/consents`, `/v1/me/web-login-code`, `/v1/team/*`, and `/v1/admin/*` routes. No backend, contract, or migration changes.
+- **New environment variables:** None
+- **Verification commands:** `cd web && npm run lint && npm run test && npm run build`; `cd desktop && pytest tests/test_ph19_open_portal.py`
+- **Notes for next phase:** Ready for PH-20 (Docker server stack) after user verification.
 
 ## PH-18 Summary
 - **Status:** Completed (`web/`: `npm run lint`, `npm run test` 5 passed, `npm run build` passed; backend `pytest tests/test_web_login.py` launched)

@@ -23,9 +23,17 @@ export function Layout({ user, onSignOut }: LayoutProps) {
           <NavLink to="/" end>
             My Reports
           </NavLink>
-          <NavLink to="/devices">My Devices</NavLink>
+          <NavLink to="/account">My Account</NavLink>
           {isManagerOrAdmin && <NavLink to="/team">Team Summary</NavLink>}
-          {isAdmin && <NavLink to="/admin/employees">Employees</NavLink>}
+          {isManagerOrAdmin && (
+            <NavLink to="/admin/employees">Employees</NavLink>
+          )}
+          {isManagerOrAdmin && (
+            <NavLink to="/admin/computers">Computers</NavLink>
+          )}
+          {isManagerOrAdmin && (
+            <NavLink to="/admin/ingest-health">Ingest Health</NavLink>
+          )}
           {isAdmin && <NavLink to="/admin/policy">Org Policy</NavLink>}
           {isAdmin && <NavLink to="/admin/audit">Audit Log</NavLink>}
         </nav>

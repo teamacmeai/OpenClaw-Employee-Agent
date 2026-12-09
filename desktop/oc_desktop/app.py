@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -230,6 +232,18 @@ class DesktopApp:
                     self.ui_queue.put(UiEvent("error", exc))
             self._run_bg(worker)
 
+        def open_web_portal_cb() -> None:
+            def worker() -> None:
+                try:
+                    session = self.local_client.get_server_session()
+                    code = self.server_client.create_web_login_code()
+                    portal_url = os.environ.get("OC_PORTAL_URL") or session.server_url
+                    base = portal_url.rstrip("/")
+                    webbrowser.open(f"{base}/login?code={code}")
+                except Exception as exc:
+                    self.ui_queue.put(UiEvent("error", exc))
+            self._run_bg(worker)
+
         return {
             "fetch_notice": fetch_notice_cb,
             "enroll": enroll_cb,
@@ -244,6 +258,7 @@ class DesktopApp:
             "select_report_day": select_report_day_cb,
             "refresh_consent": refresh_consent_cb,
             "withdraw_consent": withdraw_consent_cb,
+            "open_web_portal": open_web_portal_cb,
         }
 
     def _hide_to_tray(self) -> None:

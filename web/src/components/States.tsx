@@ -20,3 +20,11 @@ export function EmptyState({
     </div>
   );
 }
+
+export function ErrorState({ message }: { message: string }) {
+  return (
+    <div className="state-box error-banner" role="alert">
+      <p>{message}</p>
+    </div>
+  );
+}

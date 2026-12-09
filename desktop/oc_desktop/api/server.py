@@ -148,3 +148,10 @@ class ServerClient:
             report_day=str(data.get("report_day") or data.get("day") or day),
             markdown=str(data.get("report_md") or data.get("markdown") or data.get("report_markdown") or ""),
         )
+
+    def create_web_login_code(self) -> str:
+        """Request a short-lived single-use web login code."""
+        data = self._request("POST", "/v1/me/web-login-code")
+        if not isinstance(data, dict) or not data.get("code"):
+            raise ValueError("Server did not return a web login code")
+        return str(data["code"])
