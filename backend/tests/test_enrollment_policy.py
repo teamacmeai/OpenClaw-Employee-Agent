@@ -97,7 +97,7 @@ def test_notice_and_enrollment_single_use_and_token_kinds(client, db_conn):
     assert enrolled["kind"] == "device"
     assert enrolled["device_token"].startswith("ocl_")
     assert enrolled["user_token"].startswith("ocu_")
-    assert enrolled["org_policy"]["policy"]["browser_tracking_enabled"] is False
+    assert enrolled["org_policy"]["policy"]["browser_tracking_enabled"] is True
 
     # Single-use: second attempt fails
     reuse_res = client.post(

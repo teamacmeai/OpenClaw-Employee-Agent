@@ -200,42 +200,97 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.set_defaults(func=list_tokens)
 
     # create-admin
-    p_admin = subparsers.add_parser("create-admin", help="Create first admin and print a one-time user_only enrollment code")
-    p_admin.add_argument("--name", required=True, help="Admin name")
-    p_admin.add_argument("--email", required=True, help="Admin email")
+    p_admin = subparsers.add_parser("create-admin", help="Create or promote an admin with username and password")
+    p_admin.add_argument("--username", required=True, help="Admin username (3-32 chars: a-z 0-9 . _ -)")
+    p_admin.add_argument("--name", default=None, help="Admin display name (defaults to username)")
+    p_admin.add_argument("--password-env", default=None, help="Read password from environment variable (dev only)")
     p_admin.set_defaults(func=create_admin)
+
+    # reset-password
+    p_reset = subparsers.add_parser("reset-password", help="Reset a staff user's password")
+    p_reset.add_argument("--username", required=True, help="Staff username")
+    p_reset.add_argument("--password-env", default=None, help="Read password from environment variable (dev only)")
+    p_reset.set_defaults(func=reset_password_cli)
 
     return parser
 
 
+def _read_password_from_cli(password_env: str | None) -> str:
+    import getpass
+    import os
+
+    if password_env:
+        pw = os.environ.get(password_env, "")
+        if not pw:
+            raise SystemExit(f"Environment variable {password_env} is empty or not set.")
+        return pw
+
+    pw1 = getpass.getpass("Password: ")
+    pw2 = getpass.getpass("Confirm password: ")
+    if pw1 != pw2:
+        raise SystemExit("Passwords do not match.")
+    return pw1
+
+
 def create_admin(args: argparse.Namespace) -> None:
-    from app.services.enrollment_service import create_enrollment_code
+    from app.core.passwords import hash_password, normalize_username, validate_password_policy
+    from app.repositories.user_credentials_repo import UserCredentialsRepository
+
+    norm_username = normalize_username(args.username)
+    display_name = (args.name or norm_username).strip()
+    password = _read_password_from_cli(args.password_env)
+    validate_password_policy(password, username=norm_username, display_name=display_name)
 
     with connection() as conn:
         with conn.transaction():
             emp_repo = EmployeeRepository(conn)
-            emp = emp_repo.get_by_external_ref(args.email)
-            if emp is None:
-                emp = emp_repo.create(
-                    id=uuid4(),
-                    external_ref=args.email,
-                    display_name=args.name,
-                    role_id="admin",
-                    access_role="admin",
-                )
-            elif emp["access_role"] != "admin":
-                emp = emp_repo.update_access_role(emp["id"], "admin")
+            creds_repo = UserCredentialsRepository(conn)
+            existing = creds_repo.get_by_username(norm_username)
+            if existing is not None:
+                raise SystemExit(f"Staff user '{norm_username}' already exists.")
 
-            created = create_enrollment_code(
-                conn=conn,
-                employee_id=emp["id"],
-                kind="user_only",
+            emp = emp_repo.create(
+                id=uuid4(),
+                external_ref=f"staff:{norm_username}",
+                display_name=display_name,
+                role_id="admin",
                 access_role="admin",
-                created_by=None,
             )
-            print(f"Admin employee_id: {emp['id']}")
-            print(f"Enrollment code (shown once): {created['code']}")
-            print(f"Expires at: {created['expires_at']}")
+            creds_repo.create(
+                employee_id=emp["id"],
+                username=norm_username,
+                password_hash=hash_password(password),
+                must_change_password=False,
+            )
+            print(f"Created admin '{norm_username}' (employee_id: {emp['id']})")
+
+
+def reset_password_cli(args: argparse.Namespace) -> None:
+    from app.core.passwords import hash_password, normalize_username, validate_password_policy
+    from app.repositories.user_credentials_repo import UserCredentialsRepository
+
+    norm_username = normalize_username(args.username)
+    password = _read_password_from_cli(args.password_env)
+
+    with connection() as conn:
+        with conn.transaction():
+            creds_repo = UserCredentialsRepository(conn)
+            record = creds_repo.get_by_username(norm_username)
+            if record is None:
+                raise SystemExit(f"Staff user '{norm_username}' not found.")
+
+            validate_password_policy(
+                password,
+                username=norm_username,
+                display_name=record["display_name"],
+            )
+            creds_repo.set_password(
+                record["employee_id"],
+                hash_password(password),
+                must_change_password=False,
+            )
+            UserTokenRepository(conn).revoke_all_for_employee(record["employee_id"])
+            print(f"Password reset for '{norm_username}'")
 
 
 def main(argv: list[str] | None = None) -> None:

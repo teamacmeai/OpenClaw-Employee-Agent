@@ -86,3 +86,27 @@ class UserTokenRepository:
         with self.conn.cursor(row_factory=dict_row) as cur:
             cur.execute(query, (last_used_at, id))
             return cur.fetchone()
+
+    def revoke_all_for_employee(
+        self,
+        employee_id: UUID,
+        exclude_token_id: UUID | None = None,
+    ) -> int:
+        """Revoke all active tokens for an employee, optionally excluding one token."""
+        if exclude_token_id is not None:
+            query = """
+                UPDATE user_tokens
+                SET revoked_at = NOW()
+                WHERE employee_id = %s AND revoked_at IS NULL AND id <> %s;
+            """
+            params = (employee_id, exclude_token_id)
+        else:
+            query = """
+                UPDATE user_tokens
+                SET revoked_at = NOW()
+                WHERE employee_id = %s AND revoked_at IS NULL;
+            """
+            params = (employee_id,)
+        with self.conn.cursor() as cur:
+            cur.execute(query, params)
+            return cur.rowcount

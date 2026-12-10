@@ -23,6 +23,8 @@ class UserIdentity:
     access_role: str
     display_name: str
     status: str
+    token_id: UUID | None = None
+    must_change_password: bool = False
 
 
 class AuthenticationError(Exception):
@@ -164,9 +166,17 @@ class UserAuthService:
         if should_update:
             self.user_token_repo.update_last_used(token_record["id"], last_used_at=now)
 
+        from app.repositories.user_credentials_repo import UserCredentialsRepository
+
+        creds = UserCredentialsRepository(self.conn).get_by_employee_id(employee_id)
+        if creds is not None and creds["disabled_at"] is not None:
+            raise AuthenticationError("Invalid token")
+
         return UserIdentity(
             employee_id=employee_id,
             access_role=employee["access_role"],
             display_name=employee["display_name"],
             status=employee["status"],
+            token_id=token_record["id"],
+            must_change_password=bool(creds["must_change_password"]) if creds is not None else False,
         )

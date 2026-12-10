@@ -1,9 +1,11 @@
 import logging
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, OAuth2PasswordBearer
 
 from app.config import get_settings
+from app.core.errors import AppException
 from app.core.rate_limit import TokenBucketRateLimiter
 from app.db.pool import connection
 from app.services.auth_service import AuthService, AuthenticationError, DeviceIdentity, UserAuthService, UserIdentity
@@ -11,6 +13,17 @@ from app.services.auth_service import AuthService, AuthenticationError, DeviceId
 logger = logging.getLogger(__name__)
 
 _rate_limiter: TokenBucketRateLimiter | None = None
+
+_device_scheme = HTTPBearer(auto_error=False)
+_user_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/token", auto_error=False)
+
+_PASSWORD_CHANGE_ALLOWED_PATHS = frozenset(
+    {
+        "/v1/auth/change-password",
+        "/v1/auth/logout",
+        "/v1/me",
+    }
+)
 
 
 def get_rate_limiter() -> TokenBucketRateLimiter:
@@ -22,27 +35,21 @@ def get_rate_limiter() -> TokenBucketRateLimiter:
 
 
 def require_device(
-    authorization: Annotated[str | None, Header()] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_device_scheme)] = None,
     rate_limiter: Annotated[TokenBucketRateLimiter, Depends(get_rate_limiter)] = None,
 ) -> DeviceIdentity:
     """FastAPI dependency requiring valid Bearer device token and enforcing per-workstation rate limit.
 
     Missing, malformed, invalid, revoked, or expired tokens all return 401 with standard message.
     """
-    if not authorization or not authorization.startswith("Bearer "):
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing authentication token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing authentication token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    token = credentials.credentials.strip()
 
     try:
         with connection() as conn:
@@ -68,27 +75,22 @@ def require_device(
 
 
 def require_user(
-    authorization: Annotated[str | None, Header()] = None,
+    request: Request,
+    token: Annotated[str | None, Depends(_user_scheme)] = None,
 ) -> UserIdentity:
     """FastAPI dependency requiring valid Bearer user token.
 
     Missing, malformed, invalid, revoked, expired tokens, or inactive employees
     return 401 with standard message.
     """
-    if not authorization or not authorization.startswith("Bearer "):
+    if not token or not token.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing authentication token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing authentication token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    token = token.strip()
 
     try:
         with connection() as conn:
@@ -99,6 +101,13 @@ def require_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing authentication token",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if identity.must_change_password and request.url.path not in _PASSWORD_CHANGE_ALLOWED_PATHS:
+        raise AppException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="password_change_required",
+            message="Password change required",
         )
 
     return identity
