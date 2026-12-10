@@ -5,6 +5,8 @@ import type {
   ConsentItem,
   CreateEmployeeRequest,
   CreateEnrollmentCodeRequest,
+  CreateStaffRequest,
+  CreateStaffResponse,
   EmployeeResponse,
   EmployeeSummaryReportResponse,
   EnrollmentCodeResponse,
@@ -12,8 +14,11 @@ import type {
   MeResponse,
   OrgPolicyPayload,
   OrgPolicyResponse,
+  PasswordLoginResponse,
   ReportItem,
   ReportListResponse,
+  ResetStaffPasswordResponse,
+  StaffMember,
   TeamSummaryResponse,
   WebLoginResponse,
 } from "./types";
@@ -229,4 +234,75 @@ export function fetchAuditLog(params?: {
   if (params?.offset !== undefined) qs.set("offset", String(params.offset));
   const query = qs.toString();
   return apiFetch<AuditLogListResponse>(`/v1/admin/audit${query ? `?${query}` : ""}`);
+}
+
+export function postPasswordLogin(
+  username: string,
+  password: string,
+): Promise<PasswordLoginResponse> {
+  return apiFetch<PasswordLoginResponse>("/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function postLogout(): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/v1/auth/logout", {
+    method: "POST",
+  });
+}
+
+export function postChangePassword(
+  oldPassword: string,
+  newPassword: string,
+): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/v1/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+  });
+}
+
+export function fetchStaff(): Promise<{ staff: StaffMember[] }> {
+  return apiFetch<{ staff: StaffMember[] }>("/v1/admin/staff");
+}
+
+export function createStaff(body: CreateStaffRequest): Promise<CreateStaffResponse> {
+  return apiFetch<CreateStaffResponse>("/v1/admin/staff", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function resetStaffPassword(employeeId: string): Promise<ResetStaffPasswordResponse> {
+  return apiFetch<ResetStaffPasswordResponse>(
+    `/v1/admin/staff/${encodeURIComponent(employeeId)}/reset-password`,
+    { method: "POST" },
+  );
+}
+
+export function disableStaff(employeeId: string): Promise<{ employee_id: string }> {
+  return apiFetch<{ employee_id: string }>(
+    `/v1/admin/staff/${encodeURIComponent(employeeId)}/disable`,
+    { method: "POST" },
+  );
+}
+
+export function enableStaff(employeeId: string): Promise<{ employee_id: string }> {
+  return apiFetch<{ employee_id: string }>(
+    `/v1/admin/staff/${encodeURIComponent(employeeId)}/enable`,
+    { method: "POST" },
+  );
+}
+
+export function updateStaffRole(
+  employeeId: string,
+  accessRole: "admin" | "manager",
+): Promise<{ employee_id: string; display_name: string; access_role: "admin" | "manager" }> {
+  return apiFetch<{ employee_id: string; display_name: string; access_role: "admin" | "manager" }>(
+    `/v1/admin/staff/${encodeURIComponent(employeeId)}/role`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ access_role: accessRole }),
+    },
+  );
 }

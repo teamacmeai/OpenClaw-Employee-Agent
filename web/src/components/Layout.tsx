@@ -34,6 +34,7 @@ export function Layout({ user, onSignOut }: LayoutProps) {
           {isManagerOrAdmin && (
             <NavLink to="/admin/ingest-health">Ingest Health</NavLink>
           )}
+          {isAdmin && <NavLink to="/admin/staff">Staff</NavLink>}
           {isAdmin && <NavLink to="/admin/policy">Org Policy</NavLink>}
           {isAdmin && <NavLink to="/admin/audit">Audit Log</NavLink>}
         </nav>

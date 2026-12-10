@@ -136,9 +136,10 @@ describe("Login flow", () => {
             employee: {
               id: "e1",
               display_name: "Alice",
-              access_role: "employee",
+              access_role: "admin",
+              username: "alice",
             },
-            access_role: "employee",
+            must_change_password: false,
           }),
           { status: 200 },
         ),
@@ -151,8 +152,11 @@ describe("Login flow", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.change(screen.getByLabelText("Sign-in code"), {
-      target: { value: "ABCD-EFGH-JKLM" },
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "alice" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "ValidPassword!2026" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 

@@ -177,3 +177,50 @@ export interface AuditLogListResponse {
   limit: number;
   offset: number;
 }
+
+export interface PasswordLoginResponse {
+  user_token: string;
+  expires_at: string;
+  employee: {
+    id: string;
+    display_name: string;
+    access_role: AccessRole;
+    username: string;
+  };
+  must_change_password: boolean;
+}
+
+export interface StaffMember {
+  employee_id: string;
+  username: string;
+  display_name: string;
+  access_role: "admin" | "manager";
+  must_change_password: boolean;
+  failed_attempts: number;
+  locked_until: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+  created_at: string | null;
+}
+
+export interface CreateStaffRequest {
+  username: string;
+  display_name: string;
+  access_role: "admin" | "manager";
+  temp_password?: string;
+}
+
+export interface CreateStaffResponse {
+  employee_id: string;
+  username: string;
+  display_name: string;
+  access_role: "admin" | "manager";
+  temp_password: string;
+  must_change_password: boolean;
+}
+
+export interface ResetStaffPasswordResponse {
+  employee_id: string;
+  username: string;
+  temp_password: string;
+}

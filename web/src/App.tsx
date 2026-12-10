@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { clearStoredToken, getStoredToken } from "./api/authStorage";
-import { fetchMe, setUnauthorizedHandler } from "./api/client";
+import { fetchMe, postLogout, setUnauthorizedHandler } from "./api/client";
 import type { AccessRole, MeResponse } from "./api/types";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { LoadingState } from "./components/States";
 import { AuditLogPage } from "./pages/AuditLogPage";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { ComputersPage } from "./pages/ComputersPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { IngestHealthPage } from "./pages/IngestHealthPage";
@@ -15,6 +16,8 @@ import { MyAccountPage } from "./pages/MyAccountPage";
 import { MyReportsPage } from "./pages/MyReportsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrgPolicyPage } from "./pages/OrgPolicyPage";
+import { StaffAccountPage } from "./pages/StaffAccountPage";
+import { StaffPage } from "./pages/StaffPage";
 import { TeamSummaryPage } from "./pages/TeamSummaryPage";
 
 function RequireRole({
@@ -34,6 +37,7 @@ function RequireRole({
 
 export function App() {
   const [user, setUser] = useState<MeResponse | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [loading, setLoading] = useState<boolean>(() => Boolean(getStoredToken()));
 
   useEffect(() => {
@@ -73,8 +77,10 @@ export function App() {
   }, []);
 
   const handleSignOut = () => {
+    void postLogout().catch(() => {});
     clearStoredToken();
     setUser(null);
+    setMustChangePassword(false);
   };
 
   if (loading) {
@@ -87,10 +93,28 @@ export function App() {
         <Routes>
           <Route
             path="/login"
-            element={<LoginPage onLoginSuccess={(u) => setUser(u)} />}
+            element={
+              <LoginPage
+                onLoginSuccess={(u, mustChange = false) => {
+                  setUser(u);
+                  setMustChangePassword(mustChange);
+                }}
+              />
+            }
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+      </ErrorBoundary>
+    );
+  }
+
+  if (mustChangePassword) {
+    return (
+      <ErrorBoundary>
+        <ChangePasswordPage
+          onPasswordChanged={() => setMustChangePassword(false)}
+          onSignOut={handleSignOut}
+        />
       </ErrorBoundary>
     );
   }
@@ -100,8 +124,25 @@ export function App() {
       <Routes>
         <Route element={<Layout user={user} onSignOut={handleSignOut} />}>
           <Route path="/" element={<MyReportsPage />} />
-          <Route path="/account" element={<MyAccountPage />} />
+          <Route
+            path="/account"
+            element={
+              user.access_role === "employee" ? (
+                <MyAccountPage />
+              ) : (
+                <StaffAccountPage user={user} onSignOut={handleSignOut} />
+              )
+            }
+          />
           <Route path="/devices" element={<Navigate to="/account" replace />} />
+          <Route
+            path="/admin/staff"
+            element={
+              <RequireRole user={user} allowed={["admin"]}>
+                <StaffPage currentEmployeeId={user.employee_id} />
+              </RequireRole>
+            }
+          />
           <Route
             path="/team"
             element={

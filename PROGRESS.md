@@ -4,15 +4,15 @@ Alembic Head: 0009_user_credentials
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-CR-03 M1: Password login for admins and managers (backend complete; awaiting user verification)
+CR-03 M2: Password login for admins and managers (web portal complete; awaiting user verification)
 
 ## CR-03 Summary
-- **Milestone reached:** M1 (backend)
-- **What changed:** Added `0009_user_credentials` migration; `argon2-cffi` password hashing/policy (`app/core/passwords.py`); `UserCredentialsRepository` and `UserTokenRepository.revoke_all_for_employee`; `login_with_password` (5-attempt 15-min lockout, uniform `401 invalid_credentials`), `logout_token`, `change_password` (revokes other tokens, clears `must_change_password`), and admin-only audited staff management (`create`, `list`, `reset-password`, `disable`/`enable`, `role`); `OAuth2PasswordBearer` + `HTTPBearer` in `deps.py` with `403 password_change_required` gate; `cli.py` `create-admin` and `reset-password` (no code printing).
-- **Key files:** `backend/requirements.txt`, `backend/migrations/versions/0009_user_credentials.py`, `backend/app/core/passwords.py`, `backend/app/repositories/{user_credentials_repo,user_token_repo}.py`, `backend/app/services/{auth_service,password_auth_service}.py`, `backend/app/api/{deps,router}.py`, `backend/app/api/routes/{password_auth,admin_staff}.py`, `backend/app/cli.py`, `backend/tests/test_password_auth.py`.
+- **Milestone reached:** M2 (web portal)
+- **What changed:** M1 backend (`0009_user_credentials`, Argon2id hashing/policy, `/v1/auth/*`, `/v1/admin/staff*`, `cli.py`). M2 web portal: `LoginPage` now uses username/password for staff while keeping `?code=` for employees; added `ChangePasswordPage` for forced password change; added `StaffPage` (admin-only create/reset/disable/enable/role with one-time temp password + Copy); added `StaffAccountPage` (change password + sign out); wired `/admin/staff` and `/account` in `App.tsx` and `Layout.tsx`.
+- **Key files:** `web/src/api/{types,client}.ts`, `web/src/pages/{LoginPage,ChangePasswordPage,StaffPage,StaffAccountPage}.tsx`, `web/src/{App.tsx,components/Layout.tsx}`, `web/src/test/staff_auth.test.tsx`.
 - **New settings:** None.
-- **Verification commands:** `alembic -c backend/alembic.ini upgrade head`; `cd backend && pytest tests/test_password_auth.py tests/test_web_login.py`
-- **Known gaps:** M2 (web portal) and M3 (scripts/docs) pending.
+- **Verification commands:** `cd web && npm run lint && npm run test && npm run build`
+- **Known gaps:** M3 (scripts and docs) pending.
 
 ## PH-19 Summary
 - **Status:** Implemented (tests not run per user instruction; awaiting user verification)

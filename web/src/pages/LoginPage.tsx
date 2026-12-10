@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { ApiError, postWebLogin } from "../api/client";
+import { ApiError, postPasswordLogin, postWebLogin } from "../api/client";
 import { setStoredToken } from "../api/authStorage";
 import type { MeResponse } from "../api/types";
 
 interface LoginPageProps {
-  onLoginSuccess: (user: MeResponse) => void;
+  onLoginSuccess: (user: MeResponse, mustChangePassword?: boolean) => void;
 }
 
 export function LoginPage({ onLoginSuccess }: LoginPageProps) {
-  const [code, setCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [keepSignedIn, setKeepSignedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +17,6 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const submitCode = async (rawCode: string, persist: boolean) => {
     const trimmed = rawCode.trim();
     if (!trimmed) {
-      setError("Please enter a sign-in code.");
       return;
     }
     setSubmitting(true);
@@ -24,11 +24,14 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
     try {
       const res = await postWebLogin(trimmed);
       setStoredToken(res.user_token, persist);
-      onLoginSuccess({
-        employee_id: res.employee.id,
-        display_name: res.employee.display_name,
-        access_role: res.access_role,
-      });
+      onLoginSuccess(
+        {
+          employee_id: res.employee.id,
+          display_name: res.employee.display_name,
+          access_role: res.access_role,
+        },
+        false,
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         const reqSuffix = err.requestId ? ` (Request ID: ${err.requestId})` : "";
@@ -46,14 +49,40 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
     const urlCode = params.get("code");
     if (urlCode) {
       window.history.replaceState({}, document.title, window.location.pathname);
-      setCode(urlCode);
       void submitCode(urlCode, false);
     }
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    void submitCode(code, keepSignedIn);
+    const trimmedUser = username.trim();
+    if (!trimmedUser || !password) {
+      setError("Please enter your username and password.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await postPasswordLogin(trimmedUser, password);
+      setStoredToken(res.user_token, keepSignedIn);
+      onLoginSuccess(
+        {
+          employee_id: res.employee.id,
+          display_name: res.employee.display_name,
+          access_role: res.employee.access_role,
+        },
+        res.must_change_password,
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const reqSuffix = err.requestId ? ` (Request ID: ${err.requestId})` : "";
+        setError(`${err.message}${reqSuffix}`);
+      } else {
+        setError("Invalid username or password.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -61,16 +90,28 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
       <form className="login-card" onSubmit={handleSubmit}>
         <h1>OpenClaw Portal</h1>
         <p className="muted">
-          Enter your one-time sign-in code or manager invitation code.
+          Staff sign in with your username and password.
         </p>
-        <label htmlFor="login-code">Sign-in code</label>
+        <p className="muted">
+          Employees: open the portal from the OpenClaw desktop app.
+        </p>
+        <label htmlFor="login-username">Username</label>
         <input
-          id="login-code"
+          id="login-username"
           type="text"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="XXXX-XXXX-XXXX"
-          autoComplete="one-time-code"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="admin"
+          autoComplete="username"
+          disabled={submitting}
+        />
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
           disabled={submitting}
         />
         <label className="checkbox-row">
