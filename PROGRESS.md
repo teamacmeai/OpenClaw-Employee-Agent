@@ -4,15 +4,15 @@ Alembic Head: 0009_user_credentials
 Locked Contracts: eval_request v1.0, eval_response v1.0, day_facts v1.0
 
 ## Current phase
-CR-03 M2: Password login for admins and managers (web portal complete; awaiting user verification)
+CR-03 M3: Password login for admins and managers (M1-M3 complete; awaiting user verification)
 
 ## CR-03 Summary
-- **Milestone reached:** M2 (web portal)
-- **What changed:** M1 backend (`0009_user_credentials`, Argon2id hashing/policy, `/v1/auth/*`, `/v1/admin/staff*`, `cli.py`). M2 web portal: `LoginPage` now uses username/password for staff while keeping `?code=` for employees; added `ChangePasswordPage` for forced password change; added `StaffPage` (admin-only create/reset/disable/enable/role with one-time temp password + Copy); added `StaffAccountPage` (change password + sign out); wired `/admin/staff` and `/account` in `App.tsx` and `Layout.tsx`.
-- **Key files:** `web/src/api/{types,client}.ts`, `web/src/pages/{LoginPage,ChangePasswordPage,StaffPage,StaffAccountPage}.tsx`, `web/src/{App.tsx,components/Layout.tsx}`, `web/src/test/staff_auth.test.tsx`.
+- **Milestone reached:** M3 (scripts and docs; CR-03 complete pending verification)
+- **What changed:** M1 backend (`0009_user_credentials`, Argon2id hashing/policy, `/v1/auth/*`, `/v1/admin/staff*`, `cli.py`). M2 web portal (`LoginPage` username/password + `?code=`, `ChangePasswordPage`, `StaffPage`, `StaffAccountPage`). M3 scripts/docs: replaced `scripts/dev_setup.ps1` with `scripts/dev_seed.ps1` (reads `scripts/dev_credentials.local.json`, seeds admin/manager/employee, prints only device code); updated `scripts/admin.ps1` to sign in, cache token in `scripts/.admin_token.local.json`, and re-sign in on 401; updated PH-13 in `IMPLEMENTATION_PLAN.md`.
+- **Key files:** `scripts/dev_seed.ps1`, `scripts/admin.ps1`, `.gitignore`, `IMPLEMENTATION_PLAN.md`, `PROGRESS.md`.
 - **New settings:** None.
-- **Verification commands:** `cd web && npm run lint && npm run test && npm run build`
-- **Known gaps:** M3 (scripts and docs) pending.
+- **Verification commands:** `.\scripts\dev_seed.ps1`; `.\scripts\admin.ps1 -Path /v1/admin/staff`
+- **Later phases referencing admin/user_only codes:** PH-20 (smoke script), PH-22 (brute-force tests), PH-23 (guide).
 
 ## PH-19 Summary
 - **Status:** Implemented (tests not run per user instruction; awaiting user verification)

@@ -22,6 +22,7 @@ SETUP_WEB_AND_DESKTOP.md
 #previous plan
 plans-backup/
 scripts/dev_credentials.local.json
+scripts/.admin_token.local.json
 collector/spool.db-wal
 collector/spool.db-shm
 collector/spool.db
